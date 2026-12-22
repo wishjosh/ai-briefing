@@ -110,16 +110,46 @@ async function collection(name, title) {
   return out;
 }
 
+async function weekly(date) {
+  const { weeks, candidates } = await load("weekly");
+  const w = weeks.find((x) => x.date === date) || weeks[0];
+  if (!w) {
+    return [el("h1", "주간"), el("p", "첫 주간 정리는 금요일 오후에 올라옵니다.", "notice"),
+      el("h2", "읽을 후보"), ...candidates.map((i) => card(i, false))];
+  }
+  const out = [el("h1", w.label), el("p", `${w.covers} · ${w.updated} 갱신`, "meta"), el("p", w.summary, "lead"),
+    el("h2", "이번 주 흐름"), ...w.flows.map((i) => card(i, false))];
+  if (w.reading) out.push(el("h2", "깊이 읽기"), card(w.reading, false));
+  if (w.next.length) {
+    const ul = el("ul", "", "next");
+    ul.append(...w.next.map((t) => el("li", t)));
+    out.push(el("h2", "다음 주에 볼 것"), ul);
+  }
+  out.push(el("p", w.note, "note"));
+  const others = weeks.filter((x) => x !== w);
+  if (others.length) {
+    const list = el("div", "", "list");
+    for (const x of others) {
+      const a = el("a");
+      a.href = "#weekly/" + x.date;
+      a.append(el("strong", x.label), el("span", x.summary));
+      list.append(a);
+    }
+    out.push(el("h2", "다른 주"), list);
+  }
+  return out;
+}
+
 const routes = {
   today, past,
-  weekly: () => collection("weekly", "주간"),
+  weekly,
   concepts: () => collection("concepts", "개념"),
 };
 
 let turn = 0;
 async function render() {
   const mine = ++turn;
-  const key = location.hash.slice(1) || "today";
+  const [key, sub] = (location.hash.slice(1) || "today").split("/");
   const isDate = DATE.test(key);
   const tab = isDate ? "past" : routes[key] ? key : "today";
   for (const a of document.querySelectorAll("nav a")) {
@@ -128,7 +158,7 @@ async function render() {
   }
   let nodes;
   try {
-    nodes = isDate ? await briefing(key) : await routes[tab]();
+    nodes = isDate ? await briefing(key) : await routes[tab](sub);
   } catch (e) {
     console.error(e);
     nodes = [el("p", "브리핑을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.", "notice")];

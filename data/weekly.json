@@ -1,15 +1,22 @@
 {
-  "intro": "첫 주간 정리는 아직 없습니다. 이번 주에 깊이 읽을 후보를 모으고 있습니다.",
-  "items": [
+  "weeks": [],
+  "candidates": [
     {
       "topic": "읽을 논문",
       "title": "생성형 AI와 함께한 공공공간 설계",
       "brief": "이탈리아 볼차노의 돈 보스코 지역에서 주민 참여 설계에 생성형 AI를 쓴 연구입니다.",
       "points": [
-        { "label": "확인 상태", "text": "제목과 검색 결과의 소개만 확인했습니다. 연구 방법과 결과는 원문을 읽은 뒤 정리합니다." }
+        {
+          "label": "확인 상태",
+          "text": "제목과 검색 결과의 소개만 확인했습니다. 연구 방법과 결과는 원문을 읽은 뒤 정리합니다."
+        }
       ],
       "sources": [
-        { "name": "City, Territory and Architecture", "url": "https://link.springer.com/article/10.1186/s40410-026-00349-0", "date": "2026년 12월" }
+        {
+          "name": "City, Territory and Architecture",
+          "url": "https://link.springer.com/article/10.1186/s40410-026-00349-0",
+          "date": "2026년 12월"
+        }
       ]
     }
   ]

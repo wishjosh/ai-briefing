@@ -162,8 +162,16 @@ function fieldEntry(f, d) {
   row.append(el("span", f.name, "title"), el("span", f.desc, "brief"), el("span", "", "mark"));
   const inner = el("div", "", "inner");
   if (d) {
-    inner.append(el("p", d.summary, "sum"), ...d.items.map((i) => entry(i)));
-    if (d.reading) inner.append(entry(d.reading, "깊이 읽기"));
+    inner.append(el("p", d.summary, "sum"));
+    // 융복합은 두 갈래로 나누어 싣는다. 나머지 분야의 topic은 모두 '소식과 연구'다.
+    let part = "소식과 연구";
+    for (const i of d.items) {
+      if (i.topic !== part) inner.append(el("h3", part = i.topic));
+      inner.append(entry(i));
+    }
+    const split = part !== "소식과 연구";
+    if (d.reading && split) inner.append(el("h3", "깊이 읽기"));
+    if (d.reading) inner.append(entry(d.reading, split ? "" : "깊이 읽기"));
   } else {
     inner.append(el("p", "이번 정리에는 이 분야의 글이 없습니다.", "sum"));
   }

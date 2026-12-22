@@ -102,7 +102,7 @@ async function briefing(date) {
     const items = b.items.filter((i) => i.topic === topic);
     if (items.length) out.push(el("h2", topic), group(items.map((i) => entry(i))));
   }
-  if (!b.items.length) out.push(el("p", "이 기간에는 실을 만한 소식이 없었습니다.", "notice"));
+  if (!b.items.length) out.push(el("p", "이 기간에는 전해 드릴 만한 소식이 없었습니다.", "notice"));
   if (b.alert) {
     const box = el("section", "", "alert");
     box.append(el("strong", b.alert.title), el("p", b.alert.text), sources(b.alert.sources));
@@ -118,9 +118,9 @@ async function today() {
   const latest = days[0].date;
   const out = await briefing(latest);
   if (latest !== t.date) {
-    let msg = "오늘 브리핑이 아직 없습니다.";
-    if (t.day === 0 || t.day === 6) msg = "주말에는 쉬고, 주말 소식은 월요일에 함께 전합니다.";
-    out.unshift(el("p", `${msg} 아래는 ${longDate(latest)} 브리핑입니다.`, "notice"));
+    let msg = "오늘 브리핑은 아직 올라오지 않았습니다.";
+    if (t.day === 0 || t.day === 6) msg = "주말에는 브리핑을 쉬고, 주말에 나온 소식은 월요일에 함께 전합니다.";
+    out.unshift(el("p", `${msg} 아래 내용은 ${longDate(latest)} 브리핑입니다.`, "notice"));
   }
   return out;
 }
@@ -165,7 +165,7 @@ function fieldEntry(f, d) {
     inner.append(el("p", d.summary, "sum"), ...d.items.map((i) => entry(i)));
     if (d.reading) inner.append(entry(d.reading, "깊이 읽기"));
   } else {
-    inner.append(el("p", "이 주에는 이 분야의 정리가 없습니다.", "sum"));
+    inner.append(el("p", "이번 정리에는 이 분야의 글이 없습니다.", "sum"));
   }
   const close = el("button", `${f.name} 접기`, "close");
   close.type = "button";
@@ -195,7 +195,7 @@ async function fields(sub) {
   const week = fieldWeeks.includes(sub) ? sub : fieldWeeks[0];
   if (!week) return [el("h1", "분야별"), el("p", "첫 분야별 정리는 토요일 아침에 올라옵니다.", "notice")];
   const data = await load("fields-" + week);
-  const out = [el("h1", "분야별"), el("p", `${data.label} · 소식은 최근 한 달, 깊이 읽기는 최근 석 달 자료`, "meta")];
+  const out = [el("h1", "분야별"), el("p", `${data.label} · 최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 분야별로 정리했습니다. 분야를 누르면 내용이 펼쳐집니다.`, "meta")];
   for (const g of groups) {
     const open = g.fields.filter((f) => f.open);
     if (open.length) out.push(el("h2", g.name), el("p", g.question, "ask"), group(open.map((f) => fieldEntry(f, data.fields[f.id]))));

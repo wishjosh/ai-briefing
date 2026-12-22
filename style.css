@@ -119,6 +119,7 @@ a.row .mark { transform: rotate(-45deg); }
 }
 .field.open > .row.pressed { background: var(--press); }
 .field.open > .row > .title { color: var(--accent); }
+.field.open > .row > .brief { display: none; }
 .field.still > .fold, .field.still > .fold > div { transition: none; }
 .sum { margin: 0; padding: 0.875rem 1rem; }
 .sum + .entry > .row::before { content: ""; position: absolute; top: 0; left: 1rem; right: 0; border-top: 1px solid var(--line); }

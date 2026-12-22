@@ -42,10 +42,11 @@ function sources(list) {
   return ul;
 }
 
-function card(item) {
+function card(item, showTopic = true) {
   const d = el("details");
   const s = el("summary");
-  s.append(el("span", item.topic, "topic"), el("span", item.title, "title"), el("span", item.brief, "brief"));
+  if (showTopic) s.append(el("span", item.topic, "topic"));
+  s.append(el("span", item.title, "title"), el("span", item.brief, "brief"));
   const body = el("div", "", "body");
   for (const p of item.points || []) {
     const para = el("p");
@@ -58,9 +59,16 @@ function card(item) {
   return d;
 }
 
-function briefing(b) {
+async function briefing(date) {
+  const [b, { topics }] = await Promise.all([load(date), load("index")]);
   const out = [el("h1", longDate(b.date)), el("p", `${b.updated} 갱신 · ${b.covers}`, "meta"), el("p", b.summary, "lead")];
-  out.push(...b.items.map(card));
+  // 정해진 주제 순서로 묶고, 소식이 없는 주제는 건너뛴다.
+  const extra = b.items.map((i) => i.topic).filter((t) => !topics.includes(t));
+  for (const topic of new Set([...topics, ...extra])) {
+    const items = b.items.filter((i) => i.topic === topic);
+    if (items.length) out.push(el("h2", topic), ...items.map((i) => card(i, false)));
+  }
+  if (!b.items.length) out.push(el("p", "이 기간에는 실을 만한 소식이 없었습니다.", "notice"));
   if (b.alert) {
     const box = el("section", "", "alert");
     box.append(el("strong", b.alert.title), el("p", b.alert.text), sources(b.alert.sources));
@@ -80,7 +88,7 @@ async function today() {
     if (t.day === 0 || t.day === 6) msg = "주말에는 쉬고, 주말 소식은 월요일에 함께 전합니다.";
     out.push(el("p", `${msg} 아래는 ${longDate(latest)} 브리핑입니다.`, "notice"));
   }
-  return out.concat(briefing(await load(latest)));
+  return out.concat(await briefing(latest));
 }
 
 async function past() {
@@ -98,7 +106,7 @@ async function past() {
 async function collection(name, title) {
   const c = await load(name);
   const out = [el("h1", title), el("p", c.intro, "lead")];
-  out.push(...c.items.map(card));
+  out.push(...c.items.map((i) => card(i)));
   return out;
 }
 
@@ -120,7 +128,7 @@ async function render() {
   }
   let nodes;
   try {
-    nodes = isDate ? briefing(await load(key)) : await routes[tab]();
+    nodes = isDate ? await briefing(key) : await routes[tab]();
   } catch (e) {
     console.error(e);
     nodes = [el("p", "브리핑을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.", "notice")];

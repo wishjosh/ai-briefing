@@ -43,14 +43,30 @@ function sources(list) {
 }
 
 let serial = 0;
+// row를 누르면 바로 아래에서 content가 펼쳐지게 묶고, 여닫는 함수를 돌려준다.
+function foldable(box, row, content) {
+  const fold = el("div", "", "fold");
+  const clip = el("div");
+  clip.append(content);
+  fold.append(clip);
+  fold.id = "fold" + ++serial;
+  fold.inert = true;
+  row.setAttribute("aria-controls", fold.id);
+  row.setAttribute("aria-expanded", "false");
+  box.append(row, fold);
+  return () => {
+    const open = box.classList.toggle("open");
+    row.setAttribute("aria-expanded", String(open));
+    fold.inert = !open;
+  };
+}
+
 function entry(item, label) {
   const box = el("div", "", "entry");
   const row = el("button", "", "row");
   row.type = "button";
   if (label) row.append(el("span", label, "label"));
   row.append(el("span", item.title, "title"), el("span", item.brief, "brief"), el("span", "", "mark"));
-  const fold = el("div", "", "fold");
-  const clip = el("div");
   const body = el("div", "", "body");
   for (const p of item.points || []) {
     const para = el("p");
@@ -59,18 +75,7 @@ function entry(item, label) {
     body.append(para);
   }
   body.append(sources(item.sources));
-  clip.append(body);
-  fold.append(clip);
-  fold.id = "fold" + ++serial;
-  fold.inert = true;
-  row.setAttribute("aria-controls", fold.id);
-  row.setAttribute("aria-expanded", "false");
-  row.addEventListener("click", () => {
-    const open = box.classList.toggle("open");
-    row.setAttribute("aria-expanded", String(open));
-    fold.inert = !open;
-  });
-  box.append(row, fold);
+  row.addEventListener("click", foldable(box, row, body));
   return box;
 }
 
@@ -108,7 +113,7 @@ async function briefing(date) {
 }
 
 async function today() {
-  const { days, groups } = await load("index");
+  const { days } = await load("index");
   const t = now();
   const latest = days[0].date;
   const out = await briefing(latest);
@@ -116,9 +121,6 @@ async function today() {
     let msg = "오늘 브리핑이 아직 없습니다.";
     if (t.day === 0 || t.day === 6) msg = "주말에는 쉬고, 주말 소식은 월요일에 함께 전합니다.";
     out.unshift(el("p", `${msg} 아래는 ${longDate(latest)} 브리핑입니다.`, "notice"));
-  }
-  if (!picked(groups).length) {
-    out.push(el("h2", "내 분야"), group([linkRow("#fields/pick", "분야 고르기", "고른 분야의 소식과 연구를 매주 모아 보여 줍니다.")]));
   }
   return out;
 }
@@ -152,82 +154,55 @@ async function weekly(date) {
   return out;
 }
 
-// 고른 분야는 이 기기에만 저장한다. 저장이 막힌 브라우저에서는 창을 닫을 때까지만 기억한다.
-const PICKED = "ai-briefing-fields";
-let memory = [];
-try {
-  memory = JSON.parse(localStorage.getItem(PICKED)) || [];
-} catch (e) { /* 처음 열었거나 저장이 막힘 */ }
-if (!Array.isArray(memory)) memory = [];
-
-function picked(groups) {
-  return groups.flatMap((g) => g.fields).filter((f) => f.open && memory.includes(f.id));
-}
-
-function save(ids) {
-  memory = ids;
-  try {
-    localStorage.setItem(PICKED, JSON.stringify(ids));
-  } catch (e) { /* 저장이 막힘 */ }
-}
-
-function picker(groups, limit) {
-  const out = [el("h1", "분야 고르기"), el("p", `정책과 학문에서 각각 ${limit}개까지 고를 수 있습니다. 고른 값은 이 기기에만 저장됩니다.`, "meta")];
-  const status = el("p", "", "quiet");
-  status.setAttribute("role", "status");
-  for (const g of groups) {
-    const rows = [...g.fields].sort((a, b) => b.open - a.open).map((f) => {
-      const box = el("div", "", "entry");
-      const row = el("button", "", "row pick");
-      row.type = "button";
-      row.disabled = !f.open;
-      row.append(el("span", f.name, "title"), el("span", f.desc, "brief"), f.open ? el("span", "", "check") : el("span", "준비 중", "soon"));
-      if (f.open) row.setAttribute("aria-pressed", String(memory.includes(f.id)));
-      row.addEventListener("click", () => {
-        const on = !memory.includes(f.id);
-        if (on && picked([g]).length >= limit) {
-          status.textContent = `${g.name}는 ${limit}개까지 고를 수 있습니다. 다른 분야를 먼저 해제해 주세요.`;
-          return;
-        }
-        save(on ? [...memory, f.id] : memory.filter((id) => id !== f.id));
-        row.setAttribute("aria-pressed", String(on));
-        status.textContent = `${f.name}: ${on ? "골랐습니다." : "해제했습니다."}`;
-      });
-      box.append(row);
-      return box;
-    });
-    out.push(el("h2", g.name), el("p", g.question, "ask"), group(rows));
+// 분야를 누르면 아래로 펼쳐진다. 글이 길어서 제목은 화면 위에 붙어 있고, 끝에도 접기 버튼을 둔다.
+function fieldEntry(f, d) {
+  const box = el("div", "", "entry field");
+  const row = el("button", "", "row");
+  row.type = "button";
+  row.append(el("span", f.name, "title"), el("span", f.desc, "brief"), el("span", "", "mark"));
+  const inner = el("div", "", "inner");
+  if (d) {
+    inner.append(el("p", d.summary, "sum"), ...d.items.map((i) => entry(i)));
+    if (d.reading) inner.append(entry(d.reading, "깊이 읽기"));
+  } else {
+    inner.append(el("p", "이 주에는 이 분야의 정리가 없습니다.", "sum"));
   }
-  const done = el("a", "내 분야 보기", "done");
-  done.href = "#fields";
-  out.push(status, done, el("p", "분야는 언제든 바꿀 수 있습니다. 분야별 글은 매주 토요일 아침에 새로 올라옵니다.", "quiet"));
-  return out;
+  const close = el("button", `${f.name} 접기`, "close");
+  close.type = "button";
+  inner.append(close);
+  const toggle = foldable(box, row, inner);
+  // 읽던 자리에서 접으면 그 분야의 제목으로 돌아가 바로 아래 분야가 보이게 한다.
+  const shut = () => {
+    const above = box.getBoundingClientRect().top < 0;
+    box.classList.toggle("still", above);
+    toggle();
+    if (above) box.scrollIntoView();
+  };
+  row.addEventListener("click", () => {
+    if (box.classList.contains("open")) return shut();
+    box.classList.remove("still");
+    toggle();
+  });
+  close.addEventListener("click", () => {
+    shut();
+    row.focus({ preventScroll: true });
+  });
+  return box;
 }
 
 async function fields(sub) {
-  const { groups, pickLimit, fieldWeeks } = await load("index");
-  const mine = picked(groups);
-  if (sub === "pick" || !mine.length) return picker(groups, pickLimit);
-  const change = group([linkRow("#fields/pick", "분야 바꾸기", mine.map((f) => f.name).join(" · "))]);
+  const { groups, fieldWeeks } = await load("index");
   const week = fieldWeeks.includes(sub) ? sub : fieldWeeks[0];
-  if (!week) return [el("h1", "내 분야"), el("p", "첫 분야별 정리는 토요일 아침에 올라옵니다.", "notice"), el("br"), change];
+  if (!week) return [el("h1", "분야별"), el("p", "첫 분야별 정리는 토요일 아침에 올라옵니다.", "notice")];
   const data = await load("fields-" + week);
-  const out = [el("h1", "내 분야"), el("p", `${data.label} · 소식은 최근 한 달, 깊이 읽기는 최근 석 달 자료`, "meta")];
-  for (const f of mine) {
-    const d = data.fields[f.id];
-    out.push(el("h2", f.name, "field"));
-    if (!d) {
-      out.push(el("p", "이 주에는 이 분야의 정리가 없습니다.", "notice"));
-      continue;
-    }
-    out.push(el("p", d.summary, "sum"));
-    const rows = d.items.map((i) => entry(i));
-    if (d.reading) rows.push(entry(d.reading, "깊이 읽기"));
-    if (rows.length) out.push(group(rows));
+  const out = [el("h1", "분야별"), el("p", `${data.label} · 소식은 최근 한 달, 깊이 읽기는 최근 석 달 자료`, "meta")];
+  for (const g of groups) {
+    const open = g.fields.filter((f) => f.open);
+    if (open.length) out.push(el("h2", g.name), el("p", g.question, "ask"), group(open.map((f) => fieldEntry(f, data.fields[f.id]))));
   }
-  out.push(el("p", data.note, "quiet"), el("h2", "설정"), change);
+  out.push(el("p", data.note, "quiet"));
   const others = fieldWeeks.filter((w) => w !== week);
-  if (others.length) out.push(el("h2", "다른 주"), group(others.map((w) => linkRow("#fields/" + w, `${longDate(w)}까지`, "고른 분야의 지난 정리"))));
+  if (others.length) out.push(el("h2", "다른 주"), group(others.map((w) => linkRow("#fields/" + w, `${longDate(w)}까지`, "분야별 지난 정리"))));
   return out;
 }
 
@@ -247,7 +222,7 @@ async function render() {
   let [tab, sub] = hash.split("/");
   if (DATE.test(tab)) [tab, sub] = ["past", tab];
   if (!routes[tab]) tab = "today";
-  if (sub && !DATE.test(sub) && sub !== "pick") sub = undefined;
+  if (sub && !DATE.test(sub)) sub = undefined;
   if (current && current !== hash) places[current] = scrollY;
   for (const a of document.querySelectorAll("nav a")) {
     if (a.hash === "#" + tab) a.setAttribute("aria-current", "page");
@@ -275,7 +250,7 @@ function release() {
 }
 document.addEventListener("pointerdown", (e) => {
   release();
-  held = e.button === 0 ? e.target.closest(".row, nav a") : null;
+  held = e.button === 0 ? e.target.closest(".row, .close, nav a") : null;
   if (held) held.classList.add("pressed");
 });
 for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, release);
@@ -297,6 +272,8 @@ let seen = now().date;
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (now().date !== seen || Date.now() - hiddenAt > 10 * 60 * 1000) { seen = now().date; render(); }
+  // 분야별은 주마다 바뀌므로, 출처를 읽고 돌아왔을 때 펼친 글을 그대로 둔다.
+  const stale = Date.now() - hiddenAt > 10 * 60 * 1000 && !current.startsWith("fields");
+  if (now().date !== seen || stale) { seen = now().date; render(); }
 });
 render();

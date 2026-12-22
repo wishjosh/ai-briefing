@@ -109,6 +109,39 @@ a.row .mark { transform: rotate(-45deg); }
 .next { margin: 0; padding: 0.875rem 1rem 0.875rem 2.125rem; }
 .next li + li { margin-top: 0.5rem; }
 
+/* 분야 고르기와 분야별 정리 */
+.pick { padding-right: 4.5rem; }
+.pick:disabled { opacity: 0.75; cursor: default; }
+.check, .soon { position: absolute; top: 50%; right: 1rem; transform: translateY(-50%); }
+.check { width: 1.625rem; height: 1.625rem; border: 2px solid var(--muted); border-radius: 50%; }
+[aria-pressed="true"] > .check { border-color: var(--accent); background: var(--accent); }
+[aria-pressed="true"] > .check::after {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.4375rem;
+  width: 0.4375rem;
+  height: 0.75rem;
+  border: solid var(--group);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+.soon { font-size: 0.8125rem; }
+.ask { margin: -0.25rem 1rem 0.625rem; font-size: 0.875rem; color: var(--muted); }
+.done {
+  display: block;
+  margin-top: 1.25rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--accent);
+  color: var(--group);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+h2.field { margin-top: 2.25rem; padding-left: 0; font-size: 1.3125rem; font-weight: 800; color: var(--ink); }
+.sum { margin: 0 0 0.875rem; }
+
 nav {
   position: fixed;
   inset: auto 0 0;

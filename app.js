@@ -200,7 +200,7 @@ function picker(groups, limit) {
   }
   const done = el("a", "내 분야 보기", "done");
   done.href = "#fields";
-  out.push(status, done, el("p", "'준비 중'인 분야는 볼 사람이 있으면 엽니다. 이 페이지를 알려 준 사람에게 말씀해 주세요.", "quiet"));
+  out.push(status, done, el("p", "분야는 언제든 바꿀 수 있습니다. 분야별 글은 매주 금요일 오후에 새로 올라옵니다.", "quiet"));
   return out;
 }
 

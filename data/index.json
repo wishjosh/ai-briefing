@@ -22,25 +22,25 @@
           "id": "climate",
           "name": "환경·기후·에너지",
           "desc": "기후 대응, 물과 대기, 자연 보전, 에너지. 환경공학 포함",
-          "open": false
+          "open": true
         },
         {
           "id": "health",
           "name": "보건·복지·가족",
           "desc": "의료, 공중보건, 돌봄, 가족. 의학·간호학 포함",
-          "open": false
+          "open": true
         },
         {
           "id": "science",
           "name": "교육·과학기술",
           "desc": "학교와 대학, 연구개발, 정보통신. 전자·컴퓨터공학 포함",
-          "open": false
+          "open": true
         },
         {
           "id": "culture",
           "name": "문화·체육·관광",
           "desc": "문화예술, 콘텐츠, 체육, 관광. 예술·체육학 포함",
-          "open": false
+          "open": true
         },
         {
           "id": "admin",
@@ -52,13 +52,13 @@
           "id": "economy",
           "name": "경제·산업·노동",
           "desc": "재정, 산업과 통상, 중소기업, 일자리. 기계·산업공학 포함",
-          "open": false
+          "open": true
         },
         {
           "id": "agri",
           "name": "농림·해양",
           "desc": "농업, 산림, 식품, 해양과 수산. 농학·수산학 포함",
-          "open": false
+          "open": true
         }
       ]
     },
@@ -70,7 +70,7 @@
           "id": "humanities",
           "name": "인문학",
           "desc": "인간의 생각, 언어, 역사와 문화를 다루는 연구",
-          "open": false
+          "open": true
         },
         {
           "id": "social",
@@ -82,7 +82,7 @@
           "id": "nature",
           "name": "자연과학",
           "desc": "수, 물질, 생명과 지구를 다루는 연구",
-          "open": false
+          "open": true
         },
         {
           "id": "fusion",

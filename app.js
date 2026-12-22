@@ -137,7 +137,7 @@ async function weekly(date) {
   const { weeks } = await load("weekly");
   const w = weeks.find((x) => x.date === date) || weeks[0];
   if (!w) {
-    return [el("h1", "주간"), el("p", "첫 주간 정리는 금요일 오후에 올라옵니다.", "notice")];
+    return [el("h1", "주간"), el("p", "첫 주간 정리는 토요일 아침에 올라옵니다.", "notice")];
   }
   const out = [el("h1", w.label), el("p", `${w.covers} · ${w.updated} 갱신`, "meta"), el("p", w.summary, "lead"),
     el("h2", "이번 주 흐름"), group(w.flows.map((i) => entry(i)))];
@@ -200,7 +200,7 @@ function picker(groups, limit) {
   }
   const done = el("a", "내 분야 보기", "done");
   done.href = "#fields";
-  out.push(status, done, el("p", "분야는 언제든 바꿀 수 있습니다. 분야별 글은 매주 금요일 오후에 새로 올라옵니다.", "quiet"));
+  out.push(status, done, el("p", "분야는 언제든 바꿀 수 있습니다. 분야별 글은 매주 토요일 아침에 새로 올라옵니다.", "quiet"));
   return out;
 }
 
@@ -210,7 +210,7 @@ async function fields(sub) {
   if (sub === "pick" || !mine.length) return picker(groups, pickLimit);
   const change = group([linkRow("#fields/pick", "분야 바꾸기", mine.map((f) => f.name).join(" · "))]);
   const week = fieldWeeks.includes(sub) ? sub : fieldWeeks[0];
-  if (!week) return [el("h1", "내 분야"), el("p", "첫 분야별 정리는 금요일 오후에 올라옵니다.", "notice"), el("br"), change];
+  if (!week) return [el("h1", "내 분야"), el("p", "첫 분야별 정리는 토요일 아침에 올라옵니다.", "notice"), el("br"), change];
   const data = await load("fields-" + week);
   const out = [el("h1", "내 분야"), el("p", `${data.label} · 소식은 최근 한 달, 깊이 읽기는 최근 석 달 자료`, "meta")];
   for (const f of mine) {

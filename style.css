@@ -106,11 +106,31 @@ a.row .mark { transform: rotate(-45deg); }
 .src { margin: 0; padding: 0; list-style: none; font-size: 0.9375rem; }
 .src a { display: inline-block; padding: 0.375rem 0; }
 .src span { font-size: 0.8125rem; color: var(--muted); }
+.copy {
+  display: block;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--bg);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: background-color 250ms ease-out;
+}
+.copy.pressed { background: var(--press); transition-duration: 0ms; }
+.alert .copy { background: var(--group); }
+.alert .copy.pressed { background: var(--press); }
+.offscreen { position: fixed; top: 0; left: -100vw; width: 1px; height: 1px; opacity: 0; }
 .next { margin: 0; padding: 0.875rem 1rem 0.875rem 2.125rem; }
 .next li + li { margin-top: 0.5rem; }
 
 /* 분야별: 분야 안에 소식이 한 번 더 접혀 있다. */
-.ask { margin: -0.25rem 1rem 0.625rem; font-size: 0.875rem; color: var(--muted); }
 .field > .row > .title { font-size: 1.1875rem; font-weight: 800; }
 .field.open > .row { background: var(--group); border-bottom: 1px solid var(--line); }
 /* 글자를 크게 쓰거나 가로로 볼 때는 제목이 화면을 가리므로 붙이지 않는다. */

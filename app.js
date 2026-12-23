@@ -42,6 +42,55 @@ function sources(list) {
   return ul;
 }
 
+// 다른 AI와 이어서 논의할 수 있게 글과 원문 주소를 한 번에 복사한다. 요약의 실수가 사실로 굳지 않도록 확인을 부탁하는 말을 앞에 둔다.
+function copyText(item) {
+  const points = (item.points || []).map((p) => (p.label ? p.label + ": " : "") + p.text);
+  const links = (item.sources || []).filter((s) => /^https:\/\//.test(s.url)).map((s) => `- ${s.name}${s.date ? `, ${s.date}` : ""}\n  ${s.url}`);
+  return [
+    "아래는 AI가 요약한 글입니다. 가능하면 원문을 열어 요약이 맞는지 먼저 확인하고, 열지 못했다면 그렇다고 알려 주세요. 그다음 제 질문에 답해 주세요.",
+    "제목: " + item.title,
+    ["요약과 본문:", item.brief, ...points].filter(Boolean).join("\n"),
+    ...(links.length ? ["원문:\n" + links.join("\n")] : []),
+    "제 질문: ",
+  ].join("\n\n");
+}
+
+async function toClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // 새 방식을 막아 둔 앱 안의 브라우저에서는 옛 방식으로 복사한다.
+    const area = el("textarea", "", "offscreen");
+    area.value = text;
+    area.readOnly = true;
+    document.body.append(area);
+    area.select();
+    let done = false;
+    try { done = document.execCommand("copy"); } catch { /* 아래에서 실패로 알린다. */ }
+    area.remove();
+    return done;
+  }
+}
+
+function copyButton(item) {
+  const label = "글과 원문 링크 복사";
+  const button = el("button", "", "copy");
+  const words = el("span", label);
+  words.setAttribute("aria-live", "polite");
+  button.type = "button";
+  button.append(words);
+  let timer;
+  button.addEventListener("click", async () => {
+    const done = await toClipboard(copyText(item));
+    button.focus({ preventScroll: true });
+    words.textContent = done ? "복사했습니다" : "복사하지 못했습니다";
+    clearTimeout(timer);
+    timer = setTimeout(() => { words.textContent = label; }, 2500);
+  });
+  return button;
+}
+
 let serial = 0;
 // row를 누르면 바로 아래에서 content가 펼쳐지게 묶고, 여닫는 함수를 돌려준다.
 function foldable(box, row, content) {
@@ -74,7 +123,7 @@ function entry(item, label) {
     para.append(p.text);
     body.append(para);
   }
-  body.append(sources(item.sources));
+  body.append(sources(item.sources), copyButton(item));
   row.addEventListener("click", foldable(box, row, body));
   return box;
 }
@@ -105,7 +154,8 @@ async function briefing(date) {
   if (!b.items.length) out.push(el("p", "이 기간에는 전해 드릴 만한 소식이 없었습니다.", "notice"));
   if (b.alert) {
     const box = el("section", "", "alert");
-    box.append(el("strong", b.alert.title), el("p", b.alert.text), sources(b.alert.sources));
+    box.append(el("strong", b.alert.title), el("p", b.alert.text), sources(b.alert.sources),
+      copyButton({ title: b.alert.title, brief: b.alert.text, sources: b.alert.sources }));
     out.push(box);
   }
   if (b.note) out.push(el("p", b.note, "quiet"));
@@ -159,7 +209,9 @@ function fieldEntry(f, d) {
   const box = el("div", "", "entry field");
   const row = el("button", "", "row");
   row.type = "button";
-  row.append(el("span", f.name, "title"), el("span", f.desc, "brief"), el("span", "", "mark"));
+  row.append(el("span", f.name, "title"));
+  if (f.brief) row.append(el("span", f.brief, "brief"));
+  row.append(el("span", "", "mark"));
   const inner = el("div", "", "inner");
   if (d) {
     inner.append(el("p", d.summary, "sum"));
@@ -206,7 +258,7 @@ async function fields(sub) {
   const out = [el("h1", "분야별"), el("p", `${data.label} · 최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 분야별로 정리했습니다. 분야를 누르면 내용이 펼쳐집니다.`, "meta")];
   for (const g of groups) {
     const open = g.fields.filter((f) => f.open);
-    if (open.length) out.push(el("h2", g.name), el("p", g.question, "ask"), group(open.map((f) => fieldEntry(f, data.fields[f.id]))));
+    if (open.length) out.push(el("h2", g.name), group(open.map((f) => fieldEntry(f, data.fields[f.id]))));
   }
   out.push(el("p", data.note, "quiet"));
   const others = fieldWeeks.filter((w) => w !== week);
@@ -258,7 +310,7 @@ function release() {
 }
 document.addEventListener("pointerdown", (e) => {
   release();
-  held = e.button === 0 ? e.target.closest(".row, .close, nav a") : null;
+  held = e.button === 0 ? e.target.closest(".row, .close, .copy, nav a") : null;
   if (held) held.classList.add("pressed");
 });
 for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, release);

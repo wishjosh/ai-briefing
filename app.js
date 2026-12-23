@@ -2,7 +2,7 @@
 const view = document.getElementById("view");
 
 // 글자 크기는 기기마다 따로 기억한다. %로 바꾸므로 브라우저에서 정한 글자 크기에 곱해진다.
-const SIZES = [85, 100, 115, 130, 150, 175];
+const SIZES = Array.from({ length: 19 }, (_, i) => 85 + i * 5); // 85~175%, 5%씩
 let size = 100;
 function resize(next) {
   size = SIZES.includes(next) ? next : 100;

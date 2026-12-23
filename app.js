@@ -1,5 +1,24 @@
 "use strict";
 const view = document.getElementById("view");
+
+// 글자 크기는 기기마다 따로 기억한다. %로 바꾸므로 브라우저에서 정한 글자 크기에 곱해진다.
+const SIZES = [85, 100, 115, 130, 150, 175];
+let size = 100;
+function resize(next) {
+  size = SIZES.includes(next) ? next : 100;
+  document.documentElement.style.fontSize = size === 100 ? "" : size + "%";
+  document.getElementById("scale").textContent = size + "%";
+  document.getElementById("smaller").disabled = size === SIZES[0];
+  document.getElementById("larger").disabled = size === SIZES.at(-1);
+}
+for (const [id, step] of [["smaller", -1], ["larger", 1]]) {
+  document.getElementById(id).addEventListener("click", () => {
+    resize(SIZES[SIZES.indexOf(size) + step]);
+    try { localStorage.setItem("size", size); } catch { /* 저장을 막아 둔 기기에서는 이번에만 적용한다. */ }
+  });
+}
+try { resize(Number(localStorage.getItem("size"))); } catch { resize(100); }
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function el(tag, text, cls) {
@@ -310,7 +329,7 @@ function release() {
 }
 document.addEventListener("pointerdown", (e) => {
   release();
-  held = e.button === 0 ? e.target.closest(".row, .close, .copy, nav a") : null;
+  held = e.button === 0 ? e.target.closest(".row, .close, .copy, .size button, nav a") : null;
   if (held) held.classList.add("pressed");
 });
 for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, release);

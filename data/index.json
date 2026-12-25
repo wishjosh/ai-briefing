@@ -9,6 +9,9 @@
   "groups": [
     {
       "name": "정책 분야",
+      "weeks": [
+        "2026-12-22"
+      ],
       "fields": [
         {
           "id": "land",
@@ -54,6 +57,9 @@
     },
     {
       "name": "학문 분야",
+      "weeks": [
+        "2026-12-22"
+      ],
       "fields": [
         {
           "id": "humanities",

@@ -269,19 +269,23 @@ function fieldEntry(f, d) {
   return box;
 }
 
+// 정책 분야와 학문 분야는 올라오는 요일이 다르다. 날짜를 고르지 않으면 묶음마다 가장 최근 정리를 보인다.
 async function fields(sub) {
   const { groups, fieldWeeks } = await load("index");
-  const week = fieldWeeks.includes(sub) ? sub : fieldWeeks[0];
-  if (!week) return [el("h1", "분야별"), el("p", "첫 분야별 정리는 토요일 아침에 올라옵니다.", "notice")];
-  const data = await load("fields-" + week);
-  const out = [el("h1", "분야별"), el("p", `${data.label} · 최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 분야별로 정리했습니다. 분야를 누르면 내용이 펼쳐집니다.`, "meta")];
-  for (const g of groups) {
-    const open = g.fields.filter((f) => f.open);
-    if (open.length) out.push(el("h2", g.name), group(open.map((f) => fieldEntry(f, data.fields[f.id]))));
+  const past = fieldWeeks.includes(sub) ? sub : "";
+  const shown = groups.map((g) => ({ ...g, week: past ? g.weeks.find((w) => w === past) : g.weeks[0], open: g.fields.filter((f) => f.open) }))
+    .filter((g) => g.week && g.open.length);
+  const weeks = [...new Set(shown.map((g) => g.week))];
+  const data = Object.fromEntries(await Promise.all(weeks.map(async (w) => [w, await load("fields-" + w)])));
+  const out = [el("h1", "분야별"), el("p", past ? `${data[past].label} · 분야를 누르면 내용이 펼쳐집니다.`
+    : "최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 정리했습니다. 정책 분야는 수요일, 학문 분야는 토요일 아침에 새로 올라옵니다. 분야를 누르면 내용이 펼쳐집니다.", "meta")];
+  for (const g of shown) {
+    out.push(el("h2", `${g.name} · ${longDate(g.week)}까지`), group(g.open.map((f) => fieldEntry(f, data[g.week].fields[f.id]))));
   }
-  out.push(el("p", data.note, "quiet"));
-  const others = fieldWeeks.filter((w) => w !== week);
-  if (others.length) out.push(el("h2", "다른 주"), group(others.map((w) => linkRow("#fields/" + w, `${longDate(w)}까지`, "분야별 지난 정리"))));
+  if (weeks.length) out.push(el("p", data[weeks[0]].note, "quiet"));
+  const others = fieldWeeks.filter((w) => !weeks.includes(w));
+  const names = (w) => groups.filter((g) => g.weeks.includes(w)).map((g) => g.name).join(", ");
+  if (others.length) out.push(el("h2", "다른 날짜의 정리"), group(others.map((w) => linkRow("#fields/" + w, `${longDate(w)}까지`, names(w)))));
   return out;
 }
 

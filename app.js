@@ -271,7 +271,7 @@ function fieldEntry(f, d) {
 
 // 정책 분야와 학문 분야는 올라오는 요일이 다르다. 날짜를 고르지 않으면 묶음마다 가장 최근 정리를 보인다.
 async function fields(sub) {
-  const { groups, fieldWeeks } = await load("index");
+  const { groups, fieldWeeks, hiddenWeeks = [] } = await load("index");
   const past = fieldWeeks.includes(sub) ? sub : "";
   const shown = groups.map((g) => ({ ...g, week: past ? g.weeks.find((w) => w === past) : g.weeks[0], open: g.fields.filter((f) => f.open) }))
     .filter((g) => g.week && g.open.length);
@@ -283,7 +283,7 @@ async function fields(sub) {
     out.push(el("h2", `${g.name} · ${longDate(g.week)}까지`), group(g.open.map((f) => fieldEntry(f, data[g.week].fields[f.id]))));
   }
   if (weeks.length) out.push(el("p", data[weeks[0]].note, "quiet"));
-  const others = fieldWeeks.filter((w) => !weeks.includes(w));
+  const others = fieldWeeks.filter((w) => !weeks.includes(w) && !hiddenWeeks.includes(w)); // 숨긴 정리도 주소로는 열린다.
   const names = (w) => groups.filter((g) => g.weeks.includes(w)).map((g) => g.name).join(", ");
   if (others.length) out.push(el("h2", "다른 날짜의 정리"), group(others.map((w) => linkRow("#fields/" + w, `${longDate(w)}까지`, names(w)))));
   return out;

@@ -75,7 +75,7 @@ h2 { margin: 2rem 0 0.5rem; padding-left: 1rem; font-size: 0.875rem; font-weight
 
 /* 한 주제는 한 묶음. 소식 사이는 선으로만 나눈다. */
 .group { overflow: clip; border-radius: 0.875rem; background: var(--group); }
-.entry + .entry > .row::before {
+.entry + .entry > .row::before, .entry + .entry > .head::before, .sum + .entry > .head::before {
   content: "";
   position: absolute;
   top: 0;
@@ -117,13 +117,13 @@ h2 { margin: 2rem 0 0.5rem; padding-left: 1rem; font-size: 0.875rem; font-weight
   transition: transform var(--move);
 }
 a.row .mark { transform: rotate(-45deg); }
-.open > .row .mark { transform: translateY(0.25rem) rotate(225deg); }
+.open > .row .mark, .open > .head .mark { transform: translateY(0.25rem) rotate(225deg); }
 
 /* 누른 소식 바로 아래로 펼쳐진다. 도중에 다시 누르면 그 자리에서 되돌아간다. */
 .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--move); }
-.open > .fold { grid-template-rows: 1fr; }
+.fold.on { grid-template-rows: 1fr; }
 .fold > div { overflow: hidden; min-height: 0; opacity: 0; transition: opacity 200ms ease-out; }
-.open > .fold > div { opacity: 1; }
+.fold.on > div { opacity: 1; }
 .body { padding: 0.125rem 1rem 1rem; }
 .body p { margin: 0 0 0.75rem; }
 .src { margin: 0; padding: 0; list-style: none; font-size: 0.9375rem; }
@@ -166,7 +166,36 @@ a.row .mark { transform: rotate(-45deg); }
 .field.still > .fold, .field.still > .fold > div { transition: none; }
 .sum { margin: 0; padding: 0.875rem 1rem; }
 .field h3 { margin: 0; padding: 0.625rem 1rem; background: var(--bg); font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--muted); }
-.sum + .entry > .row::before { content: ""; position: absolute; top: 0; left: 1rem; right: 0; border-top: 1px solid var(--line); }
+/* 분야 안의 글: 왼쪽 제목은 전체 설명, 오른쪽 '요약'은 간략한 설명을 연다. */
+.head { position: relative; display: flex; flex-wrap: wrap; }
+.head > .row { flex: 1 1 10rem; min-width: 0; padding-right: 0.5rem; }
+/* 글자를 크게 쓰면 자리가 모자라므로 제목 아랫줄로 내려간다. */
+.peek {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex: none;
+  min-width: 4.5rem;
+  min-height: 3rem;
+  margin: 0 0 0 auto;
+  padding: 0.875rem 2.25rem 0.875rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  text-align: right;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: background-color 250ms ease-out;
+}
+.peek.pressed { background: var(--press); transition-duration: 0ms; }
+.peek .mark { border-color: var(--accent); }
+.gist { margin: 0; padding: 0 1rem 0.875rem; font-size: 0.9375rem; line-height: 1.55; color: var(--muted); }
 .close {
   display: block;
   width: calc(100% - 2rem);

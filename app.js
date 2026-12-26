@@ -111,30 +111,31 @@ function copyButton(item) {
 }
 
 let serial = 0;
-// row를 누르면 바로 아래에서 content가 펼쳐지게 묶고, 여닫는 함수를 돌려준다.
-function foldable(box, row, content) {
+// button으로 여닫는 접힌 칸을 만들고, 칸과 여닫는 함수를 돌려준다.
+function folded(button, content) {
   const fold = el("div", "", "fold");
   const clip = el("div");
   clip.append(content);
   fold.append(clip);
   fold.id = "fold" + ++serial;
-  fold.inert = true;
-  row.setAttribute("aria-controls", fold.id);
-  row.setAttribute("aria-expanded", "false");
-  box.append(row, fold);
-  return () => {
-    const open = box.classList.toggle("open");
-    row.setAttribute("aria-expanded", String(open));
+  button.setAttribute("aria-controls", fold.id);
+  const set = (open) => {
+    fold.classList.toggle("on", open);
     fold.inert = !open;
+    button.setAttribute("aria-expanded", String(open));
   };
+  set(false);
+  return [fold, set];
 }
 
-function entry(item, label) {
-  const box = el("div", "", "entry");
-  const row = el("button", "", "row");
-  row.type = "button";
-  if (label) row.append(el("span", label, "label"));
-  row.append(el("span", item.title, "title"), el("span", item.brief, "brief"), el("span", "", "mark"));
+// row를 누르면 바로 아래에서 content가 펼쳐지게 묶고, 여닫는 함수를 돌려준다.
+function foldable(box, row, content) {
+  const [fold, set] = folded(row, content);
+  box.append(row, fold);
+  return () => set(box.classList.toggle("open"));
+}
+
+function details(item) {
   const body = el("div", "", "body");
   for (const p of item.points || []) {
     const para = el("p");
@@ -143,7 +144,45 @@ function entry(item, label) {
     body.append(para);
   }
   body.append(sources(item.sources), copyButton(item));
-  row.addEventListener("click", foldable(box, row, body));
+  return body;
+}
+
+function entry(item, label) {
+  const box = el("div", "", "entry");
+  const row = el("button", "", "row");
+  row.type = "button";
+  if (label) row.append(el("span", label, "label"));
+  row.append(el("span", item.title, "title"), el("span", item.brief, "brief"), el("span", "", "mark"));
+  row.addEventListener("click", foldable(box, row, details(item)));
+  return box;
+}
+
+// 분야별 글은 제목만 보인다. '요약'을 누르면 간략한 설명만, 제목을 누르면 전체 설명이 펼쳐진다.
+function briefEntry(item, label) {
+  const box = el("div", "", "entry");
+  const head = el("div", "", "head");
+  const row = el("button", "", "row");
+  row.type = "button";
+  if (label) row.append(el("span", label, "label"));
+  row.append(el("span", item.title, "title"));
+  const peek = el("button", "", "peek");
+  peek.type = "button";
+  peek.setAttribute("aria-label", `요약: ${item.title}`);
+  peek.append(el("span", "요약"), el("span", "", "mark"));
+  head.append(row, peek);
+  const [brief, setBrief] = folded(peek, el("p", item.brief, "gist"));
+  const [full, setFull] = folded(row, details(item));
+  box.append(head, brief, full);
+  const show = (some, all) => {
+    box.classList.toggle("open", some);
+    setBrief(some);
+    setFull(all);
+  };
+  row.addEventListener("click", () => {
+    const all = !full.classList.contains("on");
+    show(all, all);
+  });
+  peek.addEventListener("click", () => show(!box.classList.contains("open"), false));
   return box;
 }
 
@@ -238,11 +277,11 @@ function fieldEntry(f, d) {
     let part = "소식과 연구";
     for (const i of d.items) {
       if (i.topic !== part) inner.append(el("h3", part = i.topic));
-      inner.append(entry(i));
+      inner.append(briefEntry(i));
     }
     const split = part !== "소식과 연구";
     if (d.reading && split) inner.append(el("h3", "깊이 읽기"));
-    if (d.reading) inner.append(entry(d.reading, split ? "" : "깊이 읽기"));
+    if (d.reading) inner.append(briefEntry(d.reading, split ? "" : "깊이 읽기"));
   } else {
     inner.append(el("p", "이번 정리에는 이 분야의 글이 없다.", "sum"));
   }
@@ -269,6 +308,8 @@ function fieldEntry(f, d) {
   return box;
 }
 
+const HOW = "분야를 누르면 글 제목이 펼쳐진다. 제목을 누르면 전체 설명, '요약'을 누르면 간략한 설명이 나온다.";
+
 // 정책 분야와 학문 분야는 올라오는 요일이 다르다. 날짜를 고르지 않으면 묶음마다 가장 최근 정리를 보인다.
 async function fields(sub) {
   const { groups, fieldWeeks, hiddenWeeks = [] } = await load("index");
@@ -277,8 +318,8 @@ async function fields(sub) {
     .filter((g) => g.week && g.open.length);
   const weeks = [...new Set(shown.map((g) => g.week))];
   const data = Object.fromEntries(await Promise.all(weeks.map(async (w) => [w, await load("fields-" + w)])));
-  const out = [el("h1", "분야별"), el("p", past ? `${data[past].label} · 분야를 누르면 내용이 펼쳐진다.`
-    : "최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 정리했다. 정책 분야는 수요일, 학문 분야는 토요일 아침에 새로 올라온다. 분야를 누르면 내용이 펼쳐진다.", "meta")];
+  const out = [el("h1", "분야별"), el("p", past ? `${data[past].label} · ${HOW}`
+    : "최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 정리했다. 정책 분야는 수요일, 학문 분야는 토요일 아침에 새로 올라온다. " + HOW, "meta")];
   for (const g of shown) {
     out.push(el("h2", `${g.name} · ${longDate(g.week)}까지`), group(g.open.map((f) => fieldEntry(f, data[g.week].fields[f.id]))));
   }
@@ -333,7 +374,7 @@ function release() {
 }
 document.addEventListener("pointerdown", (e) => {
   release();
-  held = e.button === 0 ? e.target.closest(".row, .close, .copy, .size button, nav a") : null;
+  held = e.button === 0 ? e.target.closest(".row, .peek, .close, .copy, .size button, nav a") : null;
   if (held) held.classList.add("pressed");
 });
 for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, release);

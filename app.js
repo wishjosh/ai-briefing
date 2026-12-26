@@ -66,11 +66,11 @@ function copyText(item) {
   const points = (item.points || []).map((p) => (p.label ? p.label + ": " : "") + p.text);
   const links = (item.sources || []).filter((s) => /^https:\/\//.test(s.url)).map((s) => `- ${s.name}${s.date ? `, ${s.date}` : ""}\n  ${s.url}`);
   return [
-    "아래는 AI가 요약한 글입니다. 가능하면 원문을 열어 요약이 맞는지 먼저 확인하고, 열지 못했다면 그렇다고 알려 주세요. 그다음 제 질문에 답해 주세요.",
+    "아래는 AI가 요약한 글이다. 가능하면 원문을 열어 요약이 맞는지 먼저 확인하고, 열지 못했다면 그 사실을 밝힌다. 그다음 맨 아래 질문에 답한다.",
     "제목: " + item.title,
     ["요약과 본문:", item.brief, ...points].filter(Boolean).join("\n"),
     ...(links.length ? ["원문:\n" + links.join("\n")] : []),
-    "제 질문: ",
+    "질문: ",
   ].join("\n\n");
 }
 
@@ -103,7 +103,7 @@ function copyButton(item) {
   button.addEventListener("click", async () => {
     const done = await toClipboard(copyText(item));
     button.focus({ preventScroll: true });
-    words.textContent = done ? "복사했습니다" : "복사하지 못했습니다";
+    words.textContent = done ? "복사 완료" : "복사 실패";
     clearTimeout(timer);
     timer = setTimeout(() => { words.textContent = label; }, 2500);
   });
@@ -170,7 +170,7 @@ async function briefing(date) {
     const items = b.items.filter((i) => i.topic === topic);
     if (items.length) out.push(el("h2", topic), group(items.map((i) => entry(i))));
   }
-  if (!b.items.length) out.push(el("p", "이 기간에는 전해 드릴 만한 소식이 없었습니다.", "notice"));
+  if (!b.items.length) out.push(el("p", "이 기간에는 전할 만한 소식이 없었다.", "notice"));
   if (b.alert) {
     const box = el("section", "", "alert");
     box.append(el("strong", b.alert.title), el("p", b.alert.text), sources(b.alert.sources),
@@ -187,9 +187,9 @@ async function today() {
   const latest = days[0].date;
   const out = await briefing(latest);
   if (latest !== t.date) {
-    let msg = "오늘 브리핑은 아직 올라오지 않았습니다.";
-    if (t.day === 0 || t.day === 6) msg = "주말에는 브리핑을 쉬고, 주말에 나온 소식은 월요일에 함께 전합니다.";
-    out.unshift(el("p", `${msg} 아래 내용은 ${longDate(latest)} 브리핑입니다.`, "notice"));
+    let msg = "오늘 브리핑은 아직 올라오지 않았다.";
+    if (t.day === 0 || t.day === 6) msg = "주말에는 브리핑을 쉬고, 주말에 나온 소식은 월요일에 함께 전한다.";
+    out.unshift(el("p", `${msg} 아래 내용은 ${longDate(latest)} 브리핑이다.`, "notice"));
   }
   return out;
 }
@@ -208,7 +208,7 @@ async function weekly(date) {
   const { weeks } = await load("weekly");
   const w = weeks.find((x) => x.date === date) || weeks[0];
   if (!w) {
-    return [el("h1", "주간"), el("p", "첫 주간 정리는 토요일 아침에 올라옵니다.", "notice")];
+    return [el("h1", "주간"), el("p", "첫 주간 정리는 토요일 아침에 올라온다.", "notice")];
   }
   const out = [el("h1", w.label), el("p", `${w.covers} · ${w.updated} 갱신`, "meta"), el("p", w.summary, "lead"),
     el("h2", "이번 주 흐름"), group(w.flows.map((i) => entry(i)))];
@@ -244,7 +244,7 @@ function fieldEntry(f, d) {
     if (d.reading && split) inner.append(el("h3", "깊이 읽기"));
     if (d.reading) inner.append(entry(d.reading, split ? "" : "깊이 읽기"));
   } else {
-    inner.append(el("p", "이번 정리에는 이 분야의 글이 없습니다.", "sum"));
+    inner.append(el("p", "이번 정리에는 이 분야의 글이 없다.", "sum"));
   }
   const close = el("button", `${f.name} 접기`, "close");
   close.type = "button";
@@ -277,8 +277,8 @@ async function fields(sub) {
     .filter((g) => g.week && g.open.length);
   const weeks = [...new Set(shown.map((g) => g.week))];
   const data = Object.fromEntries(await Promise.all(weeks.map(async (w) => [w, await load("fields-" + w)])));
-  const out = [el("h1", "분야별"), el("p", past ? `${data[past].label} · 분야를 누르면 내용이 펼쳐집니다.`
-    : "최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 정리했습니다. 정책 분야는 수요일, 학문 분야는 토요일 아침에 새로 올라옵니다. 분야를 누르면 내용이 펼쳐집니다.", "meta")];
+  const out = [el("h1", "분야별"), el("p", past ? `${data[past].label} · 분야를 누르면 내용이 펼쳐진다.`
+    : "최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 정리했다. 정책 분야는 수요일, 학문 분야는 토요일 아침에 새로 올라온다. 분야를 누르면 내용이 펼쳐진다.", "meta")];
   for (const g of shown) {
     out.push(el("h2", `${g.name} · ${longDate(g.week)}까지`), group(g.open.map((f) => fieldEntry(f, data[g.week].fields[f.id]))));
   }
@@ -316,7 +316,7 @@ async function render() {
     nodes = await routes[tab](sub);
   } catch (e) {
     console.error(e);
-    nodes = [el("p", "브리핑을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.", "notice")];
+    nodes = [el("p", "브리핑을 불러오지 못했다. 인터넷 연결을 확인하고 다시 열어야 한다.", "notice")];
   }
   if (mine !== turn) return;
   view.replaceChildren(...nodes);

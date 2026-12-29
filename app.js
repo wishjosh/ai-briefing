@@ -247,11 +247,14 @@ async function past(date) {
 async function weekly(date) {
   const { weeks } = await load("weekly");
   if (!weeks.length) return [el("h1", "주간"), el("p", "첫 주간 정리는 토요일 아침에 올라온다.", "notice")];
-  return [el("h1", "주간"), el("p", "한 주의 소식을 흐름으로 묶어 토요일 아침에 올린다. 주를 누르면 내용이 펼쳐진다.", "meta"), el("br"),
-    group(weeks.map((w) => weekEntry(w, w.date === date))), el("p", weeks[0].note, "quiet")];
+  const mixed = weeks.some((w) => w.note !== weeks[0].note); // 글을 쓴 AI가 다르면 알림도 다르므로 주마다 보인다.
+  const out = [el("h1", "주간"), el("p", "한 주의 소식을 흐름으로 묶어 토요일 아침에 올린다. 주를 누르면 내용이 펼쳐진다.", "meta"), el("br"),
+    group(weeks.map((w) => weekEntry(w, w.date === date, mixed)))];
+  if (!mixed) out.push(el("p", weeks[0].note, "quiet"));
+  return out;
 }
 
-function weekEntry(w, open) {
+function weekEntry(w, open, noted) {
   const inner = el("div", "", "inner");
   inner.append(el("p", w.summary, "sum"), el("h3", "한 주의 흐름"), ...w.flows.map((i) => entry(i)));
   if (w.next.length) {
@@ -259,6 +262,7 @@ function weekEntry(w, open) {
     ul.append(...w.next.map((t) => el("li", t)));
     inner.append(el("h3", "다음 주에 볼 것"), ul);
   }
+  if (noted) inner.append(el("p", w.note, "quiet"));
   const box = section(w.label, `${w.covers} · ${w.updated} 갱신`, w.summary, inner);
   if (open) box.firstChild.click();
   return box;
@@ -327,10 +331,12 @@ async function fields(sub) {
   const data = Object.fromEntries(await Promise.all(weeks.map(async (w) => [w, await load("fields-" + w)])));
   const out = [el("h1", "분야별"), el("p", past ? `${data[past].label} · ${HOW}`
     : "최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 정리했다. 정책 분야는 수요일, 학문 분야는 토요일 아침에 새로 올라온다. " + HOW, "meta")];
+  const mixed = weeks.some((w) => data[w].note !== data[weeks[0]].note);
   for (const g of shown) {
     out.push(el("h2", `${g.name} · ${longDate(g.week)}까지`), group(g.open.map((f) => fieldEntry(f, data[g.week].fields[f.id]))));
+    if (mixed) out.push(el("p", data[g.week].note, "quiet"));
   }
-  if (weeks.length) out.push(el("p", data[weeks[0]].note, "quiet"));
+  if (weeks.length && !mixed) out.push(el("p", data[weeks[0]].note, "quiet"));
   const others = fieldWeeks.filter((w) => !weeks.includes(w) && !hiddenWeeks.includes(w)); // 숨긴 정리도 주소로는 열린다.
   const names = (w) => groups.filter((g) => g.weeks.includes(w)).map((g) => g.name).join(", ");
   if (others.length) out.push(el("h2", "다른 날짜의 정리"), group(others.map((w) => linkRow("#fields/" + w, `${longDate(w)}까지`, names(w)))));

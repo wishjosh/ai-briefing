@@ -153,7 +153,7 @@ a.row .mark { transform: rotate(-45deg); }
 .next { margin: 0; padding: 0.875rem 1rem 0.875rem 2.125rem; }
 .next li + li { margin-top: 0.5rem; }
 
-/* 분야별: 분야 안에 소식이 한 번 더 접혀 있다. */
+/* 분야별과 주간: 큰 상자 안에 소식이 한 번 더 접혀 있다. */
 .field > .row > .title { font-size: 1.1875rem; font-weight: 800; }
 .field.open > .row { background: var(--group); border-bottom: 1px solid var(--line); }
 /* 글자를 크게 쓰거나 가로로 볼 때는 제목이 화면을 가리므로 붙이지 않는다. */

@@ -243,53 +243,41 @@ async function past(date) {
   return [el("h1", "지난 브리핑"), el("br"), group(days.map((d) => linkRow("#past/" + d.date, longDate(d.date), d.summary)))];
 }
 
+// 한 주가 상자 하나다. 접힌 상자에는 그 주의 헤드라인이 보인다. 주소에 날짜가 있으면 그 주를 펼쳐 둔다.
 async function weekly(date) {
   const { weeks } = await load("weekly");
-  const w = weeks.find((x) => x.date === date) || weeks[0];
-  if (!w) {
-    return [el("h1", "주간"), el("p", "첫 주간 정리는 토요일 아침에 올라온다.", "notice")];
-  }
-  const out = [el("h1", w.label), el("p", `${w.covers} · ${w.updated} 갱신`, "meta"), el("p", w.summary, "lead"),
-    el("h2", "이번 주 흐름"), group(w.flows.map((i) => entry(i)))];
+  if (!weeks.length) return [el("h1", "주간"), el("p", "첫 주간 정리는 토요일 아침에 올라온다.", "notice")];
+  return [el("h1", "주간"), el("p", "한 주의 소식을 흐름으로 묶어 토요일 아침에 올린다. 주를 누르면 내용이 펼쳐진다.", "meta"), el("br"),
+    group(weeks.map((w) => weekEntry(w, w.date === date))), el("p", weeks[0].note, "quiet")];
+}
+
+function weekEntry(w, open) {
+  const inner = el("div", "", "inner");
+  inner.append(el("p", w.summary, "sum"), el("h3", "한 주의 흐름"), ...w.flows.map((i) => entry(i)));
   if (w.next.length) {
     const ul = el("ul", "", "next");
     ul.append(...w.next.map((t) => el("li", t)));
-    out.push(el("h2", "다음 주에 볼 것"), group([ul]));
+    inner.append(el("h3", "다음 주에 볼 것"), ul);
   }
-  out.push(el("p", w.note, "quiet"));
-  const others = weeks.filter((x) => x !== w);
-  if (others.length) out.push(el("h2", "다른 주"), group(others.map((x) => linkRow("#weekly/" + x.date, x.label, x.summary))));
-  return out;
+  const box = section(w.label, `${w.covers} · ${w.updated} 갱신`, w.summary, inner);
+  if (open) box.firstChild.click();
+  return box;
 }
 
-// 분야를 누르면 아래로 펼쳐진다. 글이 길어서 제목은 화면 위에 붙어 있고, 끝에도 접기 버튼을 둔다.
-function fieldEntry(f, d) {
+// 누르면 아래로 펼쳐지는 큰 상자. 글이 길어서 제목은 화면 위에 붙어 있고, 끝에도 접기 버튼을 둔다.
+function section(name, label, brief, inner) {
   const box = el("div", "", "entry field");
   const row = el("button", "", "row");
   row.type = "button";
-  row.append(el("span", f.name, "title"));
-  if (f.brief) row.append(el("span", f.brief, "brief"));
+  row.append(el("span", name, "title"));
+  if (label) row.append(el("span", label, "label"));
+  if (brief) row.append(el("span", brief, "brief"));
   row.append(el("span", "", "mark"));
-  const inner = el("div", "", "inner");
-  if (d) {
-    inner.append(el("p", d.summary, "sum"));
-    // 융복합은 두 갈래로 나누어 싣는다. 나머지 분야의 topic은 모두 '소식과 연구'다.
-    let part = "소식과 연구";
-    for (const i of d.items) {
-      if (i.topic !== part) inner.append(el("h3", part = i.topic));
-      inner.append(briefEntry(i));
-    }
-    const split = part !== "소식과 연구";
-    if (d.reading && split) inner.append(el("h3", "깊이 읽기"));
-    if (d.reading) inner.append(briefEntry(d.reading, split ? "" : "깊이 읽기"));
-  } else {
-    inner.append(el("p", "이번 정리에는 이 분야의 글이 없다.", "sum"));
-  }
-  const close = el("button", `${f.name} 접기`, "close");
+  const close = el("button", `${name} 접기`, "close");
   close.type = "button";
   inner.append(close);
   const toggle = foldable(box, row, inner);
-  // 읽던 자리에서 접으면 그 분야의 제목으로 돌아가 바로 아래 분야가 보이게 한다.
+  // 읽던 자리에서 접으면 그 상자의 제목으로 돌아가 바로 아래 상자가 보이게 한다.
   const shut = () => {
     const above = box.getBoundingClientRect().top < 0;
     box.classList.toggle("still", above);
@@ -306,6 +294,25 @@ function fieldEntry(f, d) {
     row.focus({ preventScroll: true });
   });
   return box;
+}
+
+function fieldEntry(f, d) {
+  const inner = el("div", "", "inner");
+  if (d) {
+    inner.append(el("p", d.summary, "sum"));
+    // 융복합은 두 갈래로 나누어 싣는다. 나머지 분야의 topic은 모두 '소식과 연구'다.
+    let part = "소식과 연구";
+    for (const i of d.items) {
+      if (i.topic !== part) inner.append(el("h3", part = i.topic));
+      inner.append(briefEntry(i));
+    }
+    const split = part !== "소식과 연구";
+    if (d.reading && split) inner.append(el("h3", "깊이 읽기"));
+    if (d.reading) inner.append(briefEntry(d.reading, split ? "" : "깊이 읽기"));
+  } else {
+    inner.append(el("p", "이번 정리에는 이 분야의 글이 없다.", "sum"));
+  }
+  return section(f.name, "", f.brief, inner);
 }
 
 const HOW = "분야를 누르면 글 제목이 펼쳐진다. 제목을 누르면 전체 설명, '요약'을 누르면 간략한 설명이 나온다.";
@@ -396,8 +403,8 @@ let seen = now().date;
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  // 분야별은 주마다 바뀌므로, 출처를 읽고 돌아왔을 때 펼친 글을 그대로 둔다.
-  const stale = Date.now() - hiddenAt > 10 * 60 * 1000 && !current.startsWith("fields");
+  // 분야별과 주간은 주마다 바뀌므로, 출처를 읽고 돌아왔을 때 펼친 글을 그대로 둔다.
+  const stale = Date.now() - hiddenAt > 10 * 60 * 1000 && !/^(fields|weekly)/.test(current);
   if (now().date !== seen || stale) { seen = now().date; render(); }
 });
 render();

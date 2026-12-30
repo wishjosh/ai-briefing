@@ -183,6 +183,7 @@ function briefEntry(item, label) {
     show(all, all);
   });
   peek.addEventListener("click", () => show(!box.classList.contains("open"), false));
+  box.reveal = () => show(true, true);
   return box;
 }
 
@@ -297,43 +298,149 @@ function section(name, label, brief, inner) {
     shut();
     row.focus({ preventScroll: true });
   });
+  // 펼치면서 바로 그 안의 글로 옮겨 가야 할 때 쓴다. 움직임 없이 한 번에 펼친다.
+  box.reveal = () => {
+    box.classList.add("still");
+    if (!box.classList.contains("open")) toggle();
+  };
   return box;
 }
 
-function fieldEntry(f, d) {
-  const inner = el("div", "", "inner");
-  if (d) {
-    inner.append(el("p", d.summary, "sum"));
-    // 융복합은 두 갈래로 나누어 싣는다. 나머지 분야의 topic은 모두 '소식과 연구'다.
-    let part = "소식과 연구";
-    for (const i of d.items) {
-      if (i.topic !== part) inner.append(el("h3", part = i.topic));
-      inner.append(briefEntry(i));
-    }
-    const split = part !== "소식과 연구";
-    if (d.reading && split) inner.append(el("h3", "깊이 읽기"));
-    if (d.reading) inner.append(briefEntry(d.reading, split ? "" : "깊이 읽기"));
-  } else {
-    inner.append(el("p", "이번 정리에는 이 분야의 글이 없다.", "sum"));
-  }
-  return section(f.name, "", f.brief, inner);
+// '함께 나타난 흐름'에서 근거가 된 글로 바로 갈 수 있게, 화면에 있는 글마다 여는 방법을 적어 둔다.
+let posts = new Map();
+const postKey = (week, field, title) => [week, field, title].join("|");
+
+function openPost(key) {
+  const { box, post } = posts.get(key) || {};
+  if (!box) return;
+  box.reveal();
+  post.reveal();
+  post.style.scrollMarginTop = box.firstChild.offsetHeight + 8 + "px"; // 화면 위에 붙어 있는 상자 제목에 가리지 않게 한다.
+  post.scrollIntoView();
+  post.querySelector(".row").focus({ preventScroll: true });
 }
 
-const HOW = "분야를 누르면 글 제목이 펼쳐진다. 제목을 누르면 전체 설명, '요약'을 누르면 간략한 설명이 나온다.";
+// 글 여러 편을 큰 상자 하나에 담는다. list는 [{ f: 분야, item: 글, label: 제목 위의 말, head: 소제목 }].
+function postSection(week, name, label, brief, list) {
+  const inner = el("div", "", "inner");
+  inner.append(el("p", brief, "sum"));
+  let head = "";
+  const made = list.map(({ f, item, label: over, head: next }) => {
+    if (next && next !== head) inner.append(el("h3", head = next));
+    const post = briefEntry(item, over);
+    inner.append(post);
+    return [postKey(week, f.id, item.title), post];
+  });
+  const box = section(name, label, brief, inner);
+  for (const [key, post] of made) posts.set(key, { box, post });
+  return box;
+}
+
+const DEEP = "깊이 읽기";
+
+function byField(g, d) {
+  const rank = (i) => g.kinds.findIndex((k) => k.name === i.kind);
+  return g.open.map((f) => {
+    const p = d.fields[f.id];
+    if (!p) return postSection(g.week, f.name, f.brief, "이번 정리에는 이 분야의 글이 없다.", []);
+    // 융복합은 두 갈래로 나누어 싣는다. 나머지 분야의 topic은 모두 '소식과 연구'다.
+    const parts = [...new Set(p.items.map((i) => i.topic))];
+    const split = parts.some((t) => t !== "소식과 연구");
+    const list = parts.flatMap((t) => p.items.filter((i) => i.topic === t).sort((a, b) => rank(a) - rank(b)))
+      .map((item) => ({ f, item, label: item.kind, head: split ? item.topic : "" }));
+    if (p.reading) list.push({ f, item: p.reading, label: [p.reading.kind, split ? "" : DEEP].filter(Boolean).join(" · "), head: split ? DEEP : "" });
+    return postSection(g.week, f.name, f.brief, p.summary, list);
+  });
+}
+
+function byKind(g, d) {
+  const all = g.open.flatMap((f) => {
+    const p = d.fields[f.id];
+    return !p ? [] : [...p.items.map((item) => ({ f, item, label: f.name })), ...(p.reading ? [{ f, item: p.reading, label: `${f.name} · ${DEEP}` }] : [])];
+  });
+  return g.kinds.map((k) => [k, all.filter((x) => x.item.kind === k.name)]).filter(([, list]) => list.length)
+    .map(([k, list]) => postSection(g.week, k.name, "", k.brief, list));
+}
+
+// 둘 이상의 분야에 함께 나타난 흐름. 누르면 설명과 근거가 된 글이 펼쳐진다.
+function flowGroup(g, flows) {
+  const names = Object.fromEntries(g.fields.map((f) => [f.id, f.name]));
+  const box = group(flows.map((w) => {
+    const body = el("div", "", "body");
+    body.append(el("p", w.text));
+    for (const r of w.refs) {
+      const go = el("button", "", "go");
+      go.type = "button";
+      go.append(el("span", names[r.field], "label"), el("span", r.title));
+      go.addEventListener("click", () => openPost(postKey(g.week, r.field, r.title)));
+      body.append(go);
+    }
+    const flow = el("div", "", "entry");
+    // 분야 이름의 가운뎃점에서 줄이 바뀌지 않게 붙여 둔다.
+    const row = el("button", "", "row");
+    row.type = "button";
+    row.append(el("span", w.title, "title"), el("span", [...new Set(w.refs.map((r) => names[r.field]))].join(" / ").replaceAll("·", "\u2060·\u2060"), "brief"), el("span", "", "mark"));
+    row.addEventListener("click", foldable(flow, row, body));
+    return flow;
+  }));
+  box.classList.add("flows");
+  box.prepend(el("h3", "여러 분야에 함께 나타난 흐름"));
+  return box;
+}
+
+const VIEWS = [["field", "분야로 보기"], ["kind", "종류로 보기"]];
+let fieldView = "field";
+try { if (localStorage.getItem("fields") === "kind") fieldView = "kind"; } catch { /* 기본 보기로 시작한다. */ }
+
+function viewSwitch(draw) {
+  const box = el("div", "", "switch");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "보는 방법");
+  const buttons = VIEWS.map(([id, name]) => {
+    const b = el("button", name);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      if (fieldView === id) return;
+      fieldView = id;
+      try { localStorage.setItem("fields", id); } catch { /* 저장을 막아 둔 기기에서는 이번에만 적용한다. */ }
+      update();
+    });
+    return b;
+  });
+  const update = () => {
+    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(VIEWS[i][0] === fieldView)));
+    draw();
+  };
+  box.append(...buttons);
+  update();
+  return box;
+}
+
+const HOW = "상자를 누르면 글 제목이 펼쳐진다. 제목을 누르면 전체 설명, '요약'을 누르면 간략한 설명이 나온다.";
 
 // 정책 분야와 학문 분야는 올라오는 요일이 다르다. 날짜를 고르지 않으면 묶음마다 가장 최근 정리를 보인다.
 async function fields(sub) {
   const { groups, fieldWeeks, hiddenWeeks = [] } = await load("index");
   const past = fieldWeeks.includes(sub) ? sub : "";
-  const shown = groups.map((g) => ({ ...g, week: past ? g.weeks.find((w) => w === past) : g.weeks[0], open: g.fields.filter((f) => f.open) }))
+  const shown = groups.map((g) => ({ ...g, week: past ? g.weeks.find((w) => w === past) : g.weeks[0], open: g.fields.filter((f) => f.open), list: group([]) }))
     .filter((g) => g.week && g.open.length);
   const weeks = [...new Set(shown.map((g) => g.week))];
   const data = Object.fromEntries(await Promise.all(weeks.map(async (w) => [w, await load("fields-" + w)])));
+  const sorted = weeks.some((w) => Object.values(data[w].fields).some((f) => f.items.some((i) => i.kind))); // 22일 시범판에는 종류가 없다.
+  const draw = () => {
+    posts = new Map();
+    for (const g of shown) g.list.replaceChildren(...(sorted && fieldView === "kind" ? byKind : byField)(g, data[g.week]));
+  };
   const out = [el("h1", "분야별"), el("p", past ? `${data[past].label} · ${HOW}`
     : "최근 한 달의 소식과 최근 석 달의 자료 가운데 깊이 읽을 글을 정리했다. 정책 분야는 수요일, 학문 분야는 토요일 아침에 새로 올라온다. " + HOW, "meta")];
+  if (sorted) out.push(viewSwitch(draw));
+  else draw();
   const mixed = weeks.some((w) => data[w].note !== data[weeks[0]].note);
   for (const g of shown) {
-    out.push(el("h2", `${g.name} · ${longDate(g.week)}까지`), group(g.open.map((f) => fieldEntry(f, data[g.week].fields[f.id]))));
+    out.push(el("h2", `${g.name} · ${longDate(g.week)}까지`));
+    const flows = data[g.week].flows || [];
+    if (flows.length) out.push(flowGroup(g, flows));
+    out.push(g.list);
     if (mixed) out.push(el("p", data[g.week].note, "quiet"));
   }
   if (weeks.length && !mixed) out.push(el("p", data[weeks[0]].note, "quiet"));
@@ -387,7 +494,7 @@ function release() {
 }
 document.addEventListener("pointerdown", (e) => {
   release();
-  held = e.button === 0 ? e.target.closest(".row, .peek, .close, .copy, .size button, nav a") : null;
+  held = e.button === 0 ? e.target.closest(".row, .peek, .close, .copy, .go, .size button, .switch button, nav a") : null;
   if (held) held.classList.add("pressed");
 });
 for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, release);

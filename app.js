@@ -1,4 +1,6 @@
-"use strict";
+import { el, shortDate } from "./ui.js?v=1";
+import { annotate, notesPage } from "./notes.js?v=1";
+
 const view = document.getElementById("view");
 
 // 글자 크기는 기기마다 따로 기억한다. %로 바꾸므로 브라우저에서 정한 글자 크기에 곱해진다.
@@ -21,13 +23,6 @@ try { resize(Number(localStorage.getItem("size"))); } catch { resize(100); }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function el(tag, text, cls) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  if (cls) node.className = cls;
-  return node;
-}
-
 // 휴대폰의 시간대와 관계없이 한국 시간으로 판단한다.
 function now() {
   const k = new Date(Date.now() + 9 * 3600 * 1000);
@@ -37,10 +32,6 @@ function now() {
 function longDate(date) {
   const d = new Date(date + "T00:00:00Z");
   return `${shortDate(date)} ${"일월화수목금토"[d.getUTCDay()]}요일`;
-}
-
-function shortDate(date) {
-  return `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
 }
 
 async function load(name) {
@@ -158,19 +149,21 @@ function tags(row, labels) {
   if (line.childElementCount) row.append(line);
 }
 
-function entry(item, labels = []) {
+function entry(item, labels = [], edition) {
   const box = el("div", "", "entry");
   const row = el("button", "", "row");
   row.type = "button";
   row.append(el("span", item.title, "title"));
   tags(row, labels);
   row.append(el("span", "", "mark"));
-  row.addEventListener("click", foldable(box, row, details(item, true)));
+  const body = details(item, true);
+  row.addEventListener("click", foldable(box, row, body));
+  if (edition) annotate(box, row, body, item.title, edition);
   return box;
 }
 
 // 분야별 글은 제목만 보인다. '요약'을 누르면 간략한 설명만, 제목을 누르면 전체 설명이 펼쳐진다.
-function briefEntry(item, label) {
+function briefEntry(item, label, edition) {
   const box = el("div", "", "entry");
   const head = el("div", "", "head");
   const row = el("button", "", "row");
@@ -183,8 +176,10 @@ function briefEntry(item, label) {
   peek.append(el("span", "요약"), el("span", "", "mark"));
   head.append(row, peek);
   const [brief, setBrief] = folded(peek, el("p", item.brief, "gist"));
-  const [full, setFull] = folded(row, details(item));
+  const body = details(item);
+  const [full, setFull] = folded(row, body);
   box.append(head, brief, full);
+  annotate(box, row, body, item.title, edition, head);
   const show = (some, all) => {
     box.classList.toggle("open", some);
     setBrief(some);
@@ -247,7 +242,7 @@ async function briefing(date) {
   }
   const items = b.items.map((item) => {
     const keywords = Array.isArray(item.keywords) ? item.keywords : [];
-    return entry(item, [item.topic, ...keywords]);
+    return entry(item, [item.topic, ...keywords], { date: b.date });
   });
   if (items.length) out.push(group(items, "headline-list"));
   else out.push(el("p", "이 기간에는 전할 만한 소식이 없었다.", "notice"));
@@ -360,7 +355,7 @@ function postSection(week, name, label, brief, list, headline = false) {
   let head = "";
   for (const { f, item, label: over, head: next } of list) {
     if (next && next !== head) inner.append(el("h3", head = next));
-    const post = briefEntry(item, over);
+    const post = briefEntry(item, over, { date: week, field: f.id });
     post.dataset.post = postKey(week, f.id, item.title);
     inner.append(post);
   }
@@ -524,9 +519,10 @@ async function concepts() {
   return [el("h1", "뉴스에 나온 용어"), el("p", c.intro, "meta"), el("br"), group(c.items.map((i) => entry(i, [i.topic])), "headline-list")];
 }
 
-const routes = { today: () => briefing(), past, weekly, fields, insights, concepts };
+const routes = { today: () => briefing(), past, weekly, fields, insights, concepts, notes: notesPage };
 const activeTabs = { past: "today", weekly: "fields" };
 const tabs = document.querySelector(".tabs");
+const notesLink = document.querySelector(".notes-link");
 const places = {}; // 화면마다 읽던 위치를 기억한다.
 let current = "";
 let turn = 0;
@@ -539,7 +535,8 @@ async function render() {
   if (!Object.hasOwn(routes, tab)) tab = "today";
   if (sub && !DATE.test(sub)) sub = undefined;
   let title;
-  if (tab === "fields" && sub && field && encodedTitle) {
+  const dailyArticle = tab === "past" && field === "article";
+  if ((tab === "fields" || dailyArticle) && sub && field && encodedTitle) {
     try { title = decodeURIComponent(encodedTitle); } catch { /* 날짜의 목록은 열어 둔다. */ }
   }
   if (current && current !== hash) places[current] = scrollY;
@@ -547,6 +544,8 @@ async function render() {
     if (a.hash === "#" + (activeTabs[tab] || tab)) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
+  if (tab === "notes") notesLink.setAttribute("aria-current", "page");
+  else notesLink.removeAttribute("aria-current");
   let nodes;
   try {
     nodes = await routes[tab](sub, title);
@@ -560,8 +559,17 @@ async function render() {
   view.dataset.ready = hash;
   if (current !== hash) scrollTo(0, hash === "past" ? places[hash] || 0 : 0);
   if (pickingDate) view.querySelector(".date-picker")?.focus({ preventScroll: true });
-  if (title) openPost(sub, field, title);
+  if (title && tab === "fields") openPost(sub, field, title);
+  if (title && dailyArticle) openDailyArticle(title);
   current = hash;
+}
+
+function openDailyArticle(title) {
+  const row = [...view.querySelectorAll(".has-personal > .row")].find((button) => button.querySelector(".title").textContent === title);
+  if (!row) return;
+  if (row.getAttribute("aria-expanded") === "false") row.click();
+  row.scrollIntoView();
+  row.focus({ preventScroll: true });
 }
 
 // 손가락이 닿는 순간 눌린 모양을 보이고, 밀거나 떼면 푼다.
@@ -572,7 +580,7 @@ function release() {
 }
 document.addEventListener("pointerdown", (e) => {
   release();
-  held = e.button === 0 ? e.target.closest(".row, .peek, .close, .copy, .go, .size button, .view-switch, .tabs a, .edition-links button") : null;
+  held = e.button === 0 ? e.target.closest(".row, .peek, .close, .copy, .go, .size button, .view-switch, .tabs a, .edition-links button, .article-check, .note-control") : null;
   if (held) held.classList.add("pressed");
 });
 for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, release);
@@ -594,6 +602,7 @@ let seen = now().date;
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (current === "notes" || view.querySelector(".note-form")) return;
   // 분야별과 주간은 주마다 바뀌므로, 출처를 읽고 돌아왔을 때 펼친 글을 그대로 둔다.
   const stale = Date.now() - hiddenAt > 10 * 60 * 1000 && !/^(fields|weekly|insights)/.test(current);
   if (now().date !== seen || stale) { seen = now().date; render(); }

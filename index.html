@@ -6,29 +6,31 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'">
-<meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b111c" media="(prefers-color-scheme: dark)">
-<title>AI 브리핑</title>
+<meta name="theme-color" content="#fffefa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18231f" media="(prefers-color-scheme: dark)">
+<title>AI News</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
-<div class="size" role="group" aria-label="글자 크기">
-  <button type="button" id="smaller" aria-label="글자 작게">가<span aria-hidden="true">−</span></button>
-  <output id="scale" aria-live="polite">100%</output>
-  <button type="button" id="larger" aria-label="글자 크게">가<span aria-hidden="true">+</span></button>
-</div>
+<header class="masthead">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>AI News</div>
+  <div class="size" role="group" aria-label="글자 크기">
+    <button type="button" id="smaller" aria-label="글자 작게">가<span aria-hidden="true">−</span></button>
+    <output id="scale" aria-live="polite">100%</output>
+    <button type="button" id="larger" aria-label="글자 크게">가<span aria-hidden="true">+</span></button>
+  </div>
+</header>
+<nav class="tabs" aria-label="메뉴">
+  <a href="#today">데일리 뉴스</a>
+  <a href="#fields">위클리 뉴스</a>
+  <a href="#insights">인사이트</a>
+  <a href="#concepts">키워드</a>
+</nav>
 <main id="view"><p class="quiet">불러오는 중</p></main>
 <footer>AI가 공개된 자료를 찾아 요약한 글이다. 중요한 내용은 출처의 원문에서 확인해야 한다.</footer>
-<nav aria-label="메뉴">
-  <a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0M2 17h20M7 21h10M12 6V3M4.6 9.1 2.9 7.4M19.4 9.1l1.7-1.7"/></svg>오늘</a>
-  <a href="#past"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3 10h18M8 3v4M16 3v4"/></svg>지난</a>
-  <a href="#weekly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 4 8-10M15 5h5v5M3 21h18"/></svg>주간</a>
-  <a href="#fields"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 17l2.2 2.2L20.5 15"/></svg>분야별</a>
-  <a href="#concepts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2ZM12 6v14"/></svg>개념</a>
-</nav>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

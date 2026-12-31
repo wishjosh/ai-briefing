@@ -231,7 +231,9 @@ async function briefing(date) {
   const b = await load(date || latest);
   const header = el("header", "", "page-heading");
   const intro = el("div");
-  intro.append(el("h1", "주요 뉴스"), el("p", `${b.items.length}건 · ${b.updated.split(" ").at(-1)} 갱신`, "meta"));
+  const heading = el("h1", "주요 뉴스");
+  heading.tabIndex = -1;
+  intro.append(heading, el("p", `${b.items.length}건 · ${b.updated.split(" ").at(-1)} 갱신`, "meta"));
   header.append(intro, datePicker(days, b.date));
   const out = [header];
   const today = now();
@@ -558,7 +560,8 @@ async function render() {
   view.replaceChildren(...nodes);
   view.dataset.ready = hash;
   if (current !== hash) scrollTo(0, hash === "past" ? places[hash] || 0 : 0);
-  if (pickingDate) view.querySelector(".date-picker")?.focus({ preventScroll: true });
+  // 새 날짜 선택기에 초점을 주면 휴대폰에서 날짜 목록이 다시 열릴 수 있다.
+  if (pickingDate) view.querySelector(".page-heading h1")?.focus({ preventScroll: true });
   if (title && tab === "fields") openPost(sub, field, title);
   if (title && dailyArticle) openDailyArticle(title);
   current = hash;

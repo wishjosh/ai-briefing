@@ -447,14 +447,39 @@ async function editions(sub, keepLatest = false) {
   return { groups, shown, weeks, data, fieldWeeks, hiddenWeeks };
 }
 
-function editionSections(title, { shown, weeks, data }, controls) {
+function editionDates(group, fields) {
+  const cutoff = shortDate(group.week);
+  const cutoffMonth = Number(group.week.slice(5, 7));
+  let latest;
+  let latestOrder = 0;
+  for (const field of group.open) {
+    const date = /^(\d{1,2})월 (\d{1,2})일/.exec(fields[field.id]?.updated);
+    if (!date) continue;
+    const month = Number(date[1]);
+    const day = Number(date[2]);
+    // updated에는 연도가 없어, 12월 기준 글의 1월 갱신은 다음 해로 본다.
+    const order = (month + (month < cutoffMonth ? 12 : 0)) * 32 + day;
+    if (order > latestOrder) {
+      latestOrder = order;
+      latest = `${month}월 ${day}일`;
+    }
+  }
+  if (!latest) return cutoff + " 기준";
+  return latest === cutoff ? latest + " 갱신" : `${latest} 갱신 · ${cutoff} 기준`;
+}
+
+function editionSections(title, { shown, weeks, data }, controls, overview) {
   const out = [el("h1", title)];
-  if (!shown.length) return [...out, el("p", "아직 올라온 정리가 없다.", "notice")];
+  if (!shown.length) {
+    if (overview) out.push(overview);
+    return [...out, el("p", "아직 올라온 정리가 없다.", "notice")];
+  }
   const shortcuts = el("div", "", "edition-links");
   shortcuts.setAttribute("role", "group");
   shortcuts.setAttribute("aria-label", "분야로 이동");
   const toolbar = el("div", "", "edition-tools");
   toolbar.append(shortcuts);
+  if (overview) toolbar.append(overview);
   if (controls) toolbar.append(controls);
   out.push(toolbar);
   const mixed = weeks.some((week) => data[week].note !== data[weeks[0]].note);
@@ -463,7 +488,7 @@ function editionSections(title, { shown, weeks, data }, controls) {
     const header = el("header", "", "edition-heading");
     const name = el("h2", g.name);
     name.tabIndex = -1;
-    header.append(name, el("span", shortDate(g.week) + " 판"));
+    header.append(name, el("span", editionDates(g, data[g.week].fields)));
     box.append(header, g.list);
     if (mixed) box.append(el("p", data[g.week].note, "quiet"));
     out.push(box);
@@ -495,10 +520,9 @@ async function fields(sub, evidence) {
   };
   const controls = shown.some(hasKinds) ? viewSwitch(draw) : null;
   if (!controls) draw();
-  const out = editionSections("분야별 주요 뉴스", editionsData, controls);
-  const overview = el("a", "공통 주간 정리", "back");
+  const overview = el("a", "공통 주간 정리 →", "edition-overview");
   overview.href = "#weekly";
-  out.push(overview);
+  const out = editionSections("분야별 주요 뉴스", editionsData, controls, overview);
   const others = fieldWeeks.filter((w) => !weeks.includes(w) && !hiddenWeeks.includes(w)); // 숨긴 정리도 주소로는 열린다.
   const names = (w) => groups.filter((g) => g.weeks.includes(w)).map((g) => g.name).join(", ");
   if (others.length) out.push(el("h2", "다른 날짜의 정리"), group(others.map((w) => linkRow("#fields/" + w, `${longDate(w)}까지`, names(w)))));

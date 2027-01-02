@@ -266,6 +266,7 @@ a.row .mark { transform: rotate(-45deg); }
 .edition-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem var(--gutter); margin: 0.875rem 0 1.125rem; }
 .edition-links { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .edition-links button,
+.edition-overview,
 .view-switch {
   min-height: 2.5rem;
   padding: 0.25rem 0.5rem;
@@ -281,6 +282,7 @@ a.row .mark { transform: rotate(-45deg); }
   user-select: none;
   transition: background-color 250ms ease-out;
 }
+.edition-overview { display: inline-flex; align-items: center; text-decoration: none; }
 .edition-links button.pressed, .view-switch.pressed { background: var(--press); transition-duration: 0ms; }
 .view-switch { margin-inline-start: auto; color: var(--muted); font-weight: 500; }
 .edition-group + .edition-group { margin-top: 1.5rem; }

@@ -266,7 +266,6 @@ a.row .mark { transform: rotate(-45deg); }
 .edition-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem var(--gutter); margin: 0.875rem 0 1.125rem; }
 .edition-links { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .edition-links button,
-.edition-overview,
 .view-switch {
   min-height: 2.5rem;
   padding: 0.25rem 0.5rem;
@@ -282,7 +281,6 @@ a.row .mark { transform: rotate(-45deg); }
   user-select: none;
   transition: background-color 250ms ease-out;
 }
-.edition-overview { display: inline-flex; align-items: center; text-decoration: none; }
 .edition-links button.pressed, .view-switch.pressed { background: var(--press); transition-duration: 0ms; }
 .view-switch { margin-inline-start: auto; color: var(--muted); font-weight: 500; }
 .edition-group + .edition-group { margin-top: 1.5rem; }
@@ -290,6 +288,22 @@ a.row .mark { transform: rotate(-45deg); }
 .edition-heading h2 { margin: 0; padding: 0; color: var(--ink); font-size: 1.0625rem; font-weight: 700; scroll-margin-top: 0.5rem; }
 .edition-heading span { color: var(--muted); font-size: 0.8125rem; text-align: end; font-variant-numeric: tabular-nums; }
 .edition-group > .headline-list > .quiet { margin: 0; padding: 0.625rem 0.25rem; }
+
+.issue-views { display: flex; flex-wrap: wrap; gap: 0 var(--gutter); margin: 0.875rem 0 1.125rem; border-bottom: 1px solid var(--line); }
+.issue-views a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.375rem 0.625rem;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.issue-views a[aria-current="page"] { border-color: var(--red); color: var(--ink); }
+.issue-views a.pressed { background: var(--press); }
+.issue-period { margin: 1.125rem 0 0.875rem; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .close {
   display: block;

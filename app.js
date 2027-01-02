@@ -267,30 +267,16 @@ async function past(date) {
   return [el("h1", "지난 브리핑"), el("br"), group(days.map((d) => linkRow("#past/" + d.date, longDate(d.date), d.summary)))];
 }
 
-// 한 주가 상자 하나다. 접힌 상자에는 그 주의 헤드라인이 보인다. 주소에 날짜가 있으면 그 주를 펼쳐 둔다.
-async function weekly(date) {
-  const { weeks } = await load("weekly");
-  const back = el("a", "‹ 분야별 주요 뉴스", "back");
-  back.href = "#fields";
-  if (!weeks.length) return [back, el("h1", "공통 주간 정리"), el("p", "첫 주간 정리는 토요일 아침에 올라온다.", "notice")];
-  const mixed = weeks.some((w) => w.note !== weeks[0].note); // 글을 쓴 AI가 다르면 알림도 다르므로 주마다 보인다.
-  const out = [back, el("h1", "공통 주간 정리"), el("p", "한 주의 소식을 흐름으로 묶어 토요일 아침에 올린다.", "meta"), el("br"),
-    group(weeks.map((w) => weekEntry(w, w.date === date, mixed)))];
-  if (!mixed) out.push(el("p", weeks[0].note, "quiet"));
-  return out;
-}
-
-function weekEntry(w, open, noted) {
+function weekEntry(w, open) {
   const inner = el("div", "", "inner");
-  inner.append(el("p", w.summary, "sum"), el("h3", "한 주의 흐름"), ...w.flows.map((i) => entry(i)));
+  inner.append(el("h3", "한 주의 흐름"), ...w.flows.map((i) => entry(i)));
   if (w.next.length) {
     const ul = el("ul", "", "next");
     ul.append(...w.next.map((t) => el("li", t)));
     inner.append(el("h3", "다음 주에 볼 것"), ul);
   }
-  if (noted) inner.append(el("p", w.note, "quiet"));
-  const box = section(w.label, `${w.covers} · ${w.updated} 갱신`, w.summary, inner);
-  if (open) box.firstChild.click();
+  const box = section("공통 주간 정리", "", w.summary, inner, true);
+  if (open) box.reveal();
   return box;
 }
 
@@ -431,20 +417,18 @@ function viewSwitch(draw) {
   return button;
 }
 
-// 정책 분야와 학문 분야는 올라오는 요일이 다르다. 날짜를 고르지 않으면 묶음마다 가장 최근 정리를 보인다.
-async function editions(sub, keepLatest = false) {
-  const { groups, fieldWeeks, hiddenWeeks = [] } = await load("index");
-  const selected = fieldWeeks.includes(sub) ? sub : "";
-  const shown = groups.map((g) => ({
+function editionGroups(groups, selectWeek) {
+  return groups.map((g) => ({
     ...g,
-    week: g.weeks.includes(selected) ? selected : (!selected || keepLatest ? g.weeks[0] : ""),
+    week: selectWeek(g),
     open: g.fields.filter((f) => f.open),
     list: group([], "headline-list"),
-  }))
-    .filter((g) => g.week && g.open.length);
-  const weeks = [...new Set(shown.map((g) => g.week))];
-  const data = Object.fromEntries(await Promise.all(weeks.map(async (week) => [week, await load("fields-" + week)])));
-  return { groups, shown, weeks, data, fieldWeeks, hiddenWeeks };
+  })).filter((g) => g.open.length);
+}
+
+async function loadFieldEditions(groups) {
+  const dates = [...new Set(groups.map((g) => g.week).filter(Boolean))];
+  return Object.fromEntries(await Promise.all(dates.map(async (date) => [date, await load("fields-" + date)])));
 }
 
 function editionDates(group, fields) {
@@ -468,32 +452,29 @@ function editionDates(group, fields) {
   return latest === cutoff ? latest + " 갱신" : `${latest} 갱신 · ${cutoff} 기준`;
 }
 
-function editionSections(title, { shown, weeks, data }, controls, overview) {
-  const out = [el("h1", title)];
-  if (!shown.length) {
-    if (overview) out.push(overview);
-    return [...out, el("p", "아직 올라온 정리가 없다.", "notice")];
-  }
+function editionSections(sections, controls) {
+  if (!sections.length) return [el("p", "아직 올라온 정리가 없다.", "notice")];
+  const out = [];
   const shortcuts = el("div", "", "edition-links");
   shortcuts.setAttribute("role", "group");
   shortcuts.setAttribute("aria-label", "분야로 이동");
   const toolbar = el("div", "", "edition-tools");
   toolbar.append(shortcuts);
-  if (overview) toolbar.append(overview);
   if (controls) toolbar.append(controls);
   out.push(toolbar);
-  const mixed = weeks.some((week) => data[week].note !== data[weeks[0]].note);
-  for (const g of shown) {
+  const notes = [...new Set(sections.map((section) => section.note).filter(Boolean))];
+  for (const section of sections) {
     const box = el("section", "", "edition-group");
     const header = el("header", "", "edition-heading");
-    const name = el("h2", g.name);
+    const name = el("h2", section.name);
     name.tabIndex = -1;
-    header.append(name, el("span", editionDates(g, data[g.week].fields)));
-    box.append(header, g.list);
-    if (mixed) box.append(el("p", data[g.week].note, "quiet"));
+    header.append(name);
+    if (section.date) header.append(el("span", section.date));
+    box.append(header, section.list);
+    if (notes.length > 1 && section.note) box.append(el("p", section.note, "quiet"));
     out.push(box);
 
-    const jump = el("button", g.name + " ↓");
+    const jump = el("button", section.name + " ↓");
     jump.type = "button";
     jump.addEventListener("click", () => {
       name.focus({ preventScroll: true });
@@ -501,43 +482,127 @@ function editionSections(title, { shown, weeks, data }, controls, overview) {
     });
     shortcuts.append(jump);
   }
-  if (!mixed) out.push(el("p", data[weeks[0]].note, "quiet"));
+  if (notes.length === 1) out.push(el("p", notes[0], "quiet"));
   return out;
 }
 
-async function fields(sub, evidence) {
-  const editionsData = await editions(sub, Boolean(evidence));
-  const { groups, shown, weeks, data, fieldWeeks, hiddenWeeks } = editionsData;
+function moveDate(date, days) {
+  const stamp = new Date(date + "T00:00:00Z");
+  stamp.setUTCDate(stamp.getUTCDate() + days);
+  return stamp.toISOString().slice(0, 10);
+}
+
+// 수요일 정책 정리와 금요일을 기준으로 한 토요일 정리를 같은 주의 금요일에 묶는다.
+function issueFriday(date) {
+  const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+  return moveDate(date, 4 - (weekday + 6) % 7);
+}
+
+function issuePeriod(friday) {
+  const monday = moveDate(friday, -4);
+  const year = monday.slice(0, 4);
+  const endYear = friday.slice(0, 4);
+  return `${year}년 ${shortDate(monday)}~${year === endYear ? "" : endYear + "년 "}${shortDate(friday)}`;
+}
+
+function issueNavigation(archive) {
+  const nav = el("nav", "", "issue-views");
+  nav.setAttribute("aria-label", "위클리 뉴스 보기");
+  for (const [label, href, selected] of [["최신호", "#fields", !archive], ["지난 호", "#fields/archive", archive]]) {
+    const link = el("a", label);
+    link.href = href;
+    if (selected) link.setAttribute("aria-current", "page");
+    nav.append(link);
+  }
+  return nav;
+}
+
+function groupSection(group, data) {
+  const edition = data[group.week];
+  return { name: group.name, date: edition && editionDates(group, edition.fields), list: group.list, note: edition?.note };
+}
+
+async function weeklyIssue(sub, common = false) {
+  const [index, { weeks }] = await Promise.all([load("index"), load("weekly")]);
+  const { groups, fieldWeeks, hiddenWeeks = [] } = index;
+  const commonByDate = new Map(weeks.map((week) => [issueFriday(week.date), week]));
+  const dates = fieldWeeks.filter((date) => !hiddenWeeks.includes(date));
+  const issues = [...new Set([...dates.map(issueFriday), ...commonByDate.keys()])].sort().reverse();
+  const latest = issues[0];
+  const trial = hiddenWeeks.includes(sub);
+  const archiveList = sub === "archive";
+  const requested = sub && !archiveList && Number.isFinite(Date.parse(sub)) ? issueFriday(sub) : undefined;
+  const mostRecentCommon = common && issues.find((issue) => commonByDate.has(issue));
+  const friday = requested || mostRecentCommon || latest;
+  const archive = archiveList || trial || (friday && friday !== latest);
+  const title = el("h1", "위클리 뉴스", "weekly-title");
+  title.tabIndex = -1;
+  const out = [title, issueNavigation(archive)];
+  if (archiveList) {
+    const previous = issues.slice(1).map((issue) => {
+      const description = commonByDate.get(issue)?.summary || groups
+        .filter((g) => g.weeks.some((date) => dates.includes(date) && issueFriday(date) === issue))
+        .map((g) => g.name).join(" · ");
+      return linkRow("#fields/" + issue, issuePeriod(issue), description);
+    });
+    out.push(previous.length ? group(previous, "headline-list issue-list") : el("p", "아직 지난 호가 없다.", "notice"));
+    return out;
+  }
+  if (!friday) return [...out, el("p", "아직 올라온 정리가 없다.", "notice")];
+  if (requested && !trial && !issues.includes(requested)) {
+    return [...out, el("p", "이 주차에 올라온 정리가 없다.", "notice")];
+  }
+  const period = el("p", trial ? `${shortDate(sub)} 시범판` : issuePeriod(friday), "issue-period");
+  period.tabIndex = -1;
+  out.push(period);
+  const shown = editionGroups(groups, (g) => {
+    if (g.weeks.includes(sub)) return sub;
+    if (!trial) return g.weeks.find((date) => dates.includes(date) && issueFriday(date) === friday);
+  }).filter((g) => !trial || g.week);
+  const data = await loadFieldEditions(shown);
   const hasKinds = (g) => g.open.some((f) => {
-    const record = data[g.week].fields[f.id];
+    const record = data[g.week]?.fields[f.id];
     return record?.reading?.kind || record?.items.some((item) => item.kind);
   });
   const draw = () => {
     for (const g of shown) {
+      if (!g.week) {
+        g.list.replaceChildren(el("p", "이 호에 올라온 정리가 없다.", "quiet"));
+        continue;
+      }
       const by = fieldView === "kind" && hasKinds(g) ? byKind : byField;
       g.list.replaceChildren(...by(g, data[g.week]));
     }
   };
   const controls = shown.some(hasKinds) ? viewSwitch(draw) : null;
   if (!controls) draw();
-  const overview = el("a", "공통 주간 정리 →", "edition-overview");
-  overview.href = "#weekly";
-  const out = editionSections("분야별 주요 뉴스", editionsData, controls, overview);
-  const others = fieldWeeks.filter((w) => !weeks.includes(w) && !hiddenWeeks.includes(w)); // 숨긴 정리도 주소로는 열린다.
-  const names = (w) => groups.filter((g) => g.weeks.includes(w)).map((g) => g.name).join(", ");
-  if (others.length) out.push(el("h2", "다른 날짜의 정리"), group(others.map((w) => linkRow("#fields/" + w, `${longDate(w)}까지`, names(w)))));
+  const sections = shown.map((g) => groupSection(g, data));
+  if (!trial) {
+    const overview = commonByDate.get(friday);
+    sections.unshift({
+      name: "공통 주간 정리",
+      date: overview && overview.updated + " 갱신",
+      note: overview?.note,
+      list: group([overview ? weekEntry(overview, common) : el("p", "이 호에 올라온 정리가 없다.", "quiet")], "headline-list"),
+    });
+  }
+  out.push(...editionSections(sections, controls));
   return out;
 }
 
 async function insights(sub) {
-  const editionsData = await editions(sub);
-  for (const g of editionsData.shown) {
-    const flows = (editionsData.data[g.week].flows || [])
+  const { groups, fieldWeeks } = await load("index");
+  // 인사이트는 분야별로 가장 최근에 올라온 흐름을 보여 준다.
+  const shown = editionGroups(groups, (g) => fieldWeeks.includes(sub) ? g.weeks.find((date) => date === sub) : g.weeks[0])
+    .filter((g) => g.week);
+  const data = await loadFieldEditions(shown);
+  for (const g of shown) {
+    const flows = (data[g.week].flows || [])
       .filter((flow) => flow.refs.some((r) => g.open.some((f) => f.id === r.field)));
     if (flows.length) g.list.append(...flowEntries(g, flows));
     else g.list.append(el("p", "이번 판에는 여러 분야에 걸친 흐름이 없다.", "quiet"));
   }
-  return editionSections("여러 분야에 함께 나타난 흐름", editionsData);
+  return [el("h1", "여러 분야에 함께 나타난 흐름"), ...editionSections(shown.map((g) => groupSection(g, data)))];
 }
 
 async function concepts() {
@@ -545,7 +610,7 @@ async function concepts() {
   return [el("h1", "뉴스에 나온 용어"), el("p", c.intro, "meta"), el("br"), group(c.items.map((i) => entry(i, [i.topic])), "headline-list")];
 }
 
-const routes = { today: () => briefing(), past, weekly, fields, insights, concepts, notes: notesPage };
+const routes = { today: () => briefing(), past, weekly: (date) => weeklyIssue(date, true), fields: (date) => weeklyIssue(date), insights, concepts, notes: notesPage };
 const activeTabs = { past: "today", weekly: "fields" };
 const tabs = document.querySelector(".tabs");
 const notesLink = document.querySelector(".notes-link");
@@ -559,10 +624,10 @@ async function render() {
   let [tab, sub, field, encodedTitle] = hash.split("/");
   if (DATE.test(tab)) [tab, sub] = ["past", tab];
   if (!Object.hasOwn(routes, tab)) tab = "today";
-  if (sub && !DATE.test(sub)) sub = undefined;
+  if (sub && !DATE.test(sub) && !(tab === "fields" && sub === "archive")) sub = undefined;
   let title;
   const dailyArticle = tab === "past" && field === "article";
-  if ((tab === "fields" || dailyArticle) && sub && field && encodedTitle) {
+  if ((tab === "fields" || dailyArticle) && DATE.test(sub) && field && encodedTitle) {
     try { title = decodeURIComponent(encodedTitle); } catch { /* 날짜의 목록은 열어 둔다. */ }
   }
   if (current && current !== hash) places[current] = scrollY;
@@ -574,18 +639,20 @@ async function render() {
   else notesLink.removeAttribute("aria-current");
   let nodes;
   try {
-    nodes = await routes[tab](sub, title);
+    nodes = await routes[tab](sub);
   } catch (e) {
     console.error(e);
     nodes = [el("p", "브리핑을 불러오지 못했다. 인터넷 연결을 확인하고 다시 열어야 한다.", "notice")];
   }
   if (mine !== turn) return;
   const pickingDate = document.activeElement?.matches(".date-picker");
+  const pickingIssue = document.activeElement?.matches(".issue-views a, .issue-list a");
   view.replaceChildren(...nodes);
   view.dataset.ready = hash;
   if (current !== hash) scrollTo(0, hash === "past" ? places[hash] || 0 : 0);
   // 새 날짜 선택기에 초점을 주면 휴대폰에서 날짜 목록이 다시 열릴 수 있다.
   if (pickingDate) view.querySelector(".page-heading h1")?.focus({ preventScroll: true });
+  if (pickingIssue) (view.querySelector(".issue-period") || view.querySelector(".weekly-title"))?.focus({ preventScroll: true });
   if (title && tab === "fields") openPost(sub, field, title);
   if (title && dailyArticle) openDailyArticle(title);
   current = hash;
@@ -607,7 +674,7 @@ function release() {
 }
 document.addEventListener("pointerdown", (e) => {
   release();
-  held = e.button === 0 ? e.target.closest(".row, .peek, .close, .copy, .go, .size button, .view-switch, .tabs a, .edition-links button, .article-check, .note-control") : null;
+  held = e.button === 0 ? e.target.closest(".row, .peek, .close, .copy, .go, .size button, .view-switch, .tabs a, .issue-views a, .edition-links button, .article-check, .note-control") : null;
   if (held) held.classList.add("pressed");
 });
 for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, release);
